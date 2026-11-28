@@ -401,6 +401,31 @@
     .end-box { border: 1px solid var(--border); background: var(--surface); border-radius: 10px; padding: 12px; font-size: 13.5px; color: var(--muted); }
     .end-box strong { color: var(--text); }
 
+    /* ---------- Answer pace counter: counts up while the answer is being spoken ---------- */
+    .pace-bar {
+      position: relative; display: flex; align-items: center; gap: 9px; flex-shrink: 0;
+      min-height: 32px; padding: 3px max(12px, env(safe-area-inset-right)) 6px max(12px, env(safe-area-inset-left));
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      font-family: var(--mono); font-size: 12px; color: var(--muted); overflow: hidden;
+    }
+    .pace-bar[hidden] { display: none; }
+    .pace-light { width: 11px; height: 11px; border-radius: 50%; background: var(--border); flex-shrink: 0; }
+    .pace-time { font-size: 16px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; min-width: 2.5em; }
+    .pace-msg { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pace-track { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; }
+    .pace-fill { height: 100%; width: 0; background: var(--warn); opacity: 0.6; }
+    .pace-bar.run .pace-light { background: var(--warn); }
+    .pace-bar.ok .pace-light, .pace-bar.v-good .pace-light { background: var(--ok); box-shadow: 0 0 0 4px rgba(47, 125, 91, 0.22); }
+    .pace-bar.ok .pace-fill, .pace-bar.v-good .pace-fill { background: var(--ok); }
+    .pace-bar.ok .pace-msg, .pace-bar.v-good .pace-msg { color: var(--ok); font-weight: 600; }
+    .pace-bar.ok, .pace-bar.v-good { background: rgba(47, 125, 91, 0.09); }
+    .pace-bar.over .pace-light, .pace-bar.v-long .pace-light { background: var(--warn); }
+    .pace-bar.over .pace-msg, .pace-bar.v-long .pace-msg { color: var(--warn); font-weight: 600; }
+    .pace-bar.v-fast { background: rgba(191, 59, 51, 0.10); }
+    .pace-bar.v-fast .pace-light { background: var(--err); box-shadow: 0 0 0 4px rgba(191, 59, 51, 0.2); animation: pulse 0.8s 3; }
+    .pace-bar.v-fast .pace-fill { background: var(--err); }
+    .pace-bar.v-fast .pace-msg { color: var(--err); font-weight: 700; }
+
     /* ---------- iPad mini landscape (1133 × 744 pt) and other wide landscape screens ----------
        Bigger, higher-contrast text; spoken answer on the left, code on the right so both fit on one screen. */
     :root { --muted: #5C5A53; }
@@ -443,6 +468,13 @@
       .assistant-body h4 { font-size: 14px; }
       .wait-line, .thinking-line { font-size: 14.5px; }
       .end-box, .note-box { font-size: 16.5px; padding: 14px 16px; }
+      .pace-bar {
+        min-height: 42px; gap: 12px; font-size: 15px;
+        padding-left: max(22px, env(safe-area-inset-left)); padding-right: max(22px, env(safe-area-inset-right));
+      }
+      .pace-light { width: 14px; height: 14px; }
+      .pace-time { font-size: 21px; }
+      .pace-track { height: 4px; }
 
       /* Spoken left, code right (every answer has at most one code block and two spoken chunks) */
       .split {
@@ -505,6 +537,13 @@
         <button class="btn-top icon" onclick="openModal('settingsModal')" aria-label="Settings">⚙</button>
       </div>
     </header>
+
+    <div id="paceBar" class="pace-bar" role="timer" aria-label="Answer pace counter">
+      <span class="pace-light"></span>
+      <span id="paceTime" class="pace-time">0:00</span>
+      <span id="paceMsg" class="pace-msg"></span>
+      <div class="pace-track"><div id="paceFill" class="pace-fill"></div></div>
+    </div>
 
     <main id="stream" class="stream"></main>
 
@@ -578,6 +617,11 @@
           <input id="cueCheck" type="checkbox" onchange="setAnd('showCues', this.checked)" />
           <span>Show the private cue notes under an answer</span>
         </label>
+        <label class="check-row">
+          <input id="paceCheck" type="checkbox" onchange="setPace(this.checked)" />
+          <span>Show the answer pace counter</span>
+        </label>
+        <span class="hint">The counter starts when an answer appears and counts up. The target is 110 words a minute over the spoken words, pauses included. For a coding answer the code is left out, but its comments and the spoken lines before and after it are counted. The light turns green once you reach the target. If you press Next well before it, the bar says Slow down.</span>
       </div>
 
       <div class="field">
@@ -656,6 +700,12 @@ Deterministic replay, mainly... the same recorded day had to produce byte-identi
 
 > Held back: seeded order IDs and normalised timestamps; the ring under ThreadSanitizer; P ninety-nine watched through several opens.
 
+Q: Why only fifty percent, if the cost per event fell by much more?
+K: why only fifty, only 50%, per-event cost, cost per event, the limit moved
+The bottleneck moved. Once the gateway was faster, pre-trade risk became the limit... it handles each account's orders one at a time. So the next step is splitting risk by account.
+
+> Held back: at higher replay rates, clumps from different strategies overlap.
+
 Q: Why does a mid-frequency desk care about microseconds in its gateway?
 K: mid-frequency, care about microseconds, why microseconds, mid frequency
 Honestly... it wasn't for alpha. It was headroom. At the open, orders were queueing inside our own gateway... and that was the one delay we fully controlled.
@@ -664,17 +714,41 @@ Honestly... it wasn't for alpha. It was headroom. At the open, orders were queue
 
 > If pressed for exact latency figures: "a budget of a few hundred microseconds" and "roughly tenfold at the open". No absolutes.
 
+Q: What is coordinated omission?
+K: coordinated omission, closed-loop, open-loop, load test
+It's a load-testing trap. If the test waits for each reply before sending the next message... a stall just pauses the test, and hides the tail. So I send on the recorded schedule instead.
+
+> Held back: that is open-loop injection; latency is measured from the intended send time.
+
 Q: Your diploma dates overlap your Visa job. How did that work?
 K: diploma, overlap, dates overlap, traineeship, studied while working
 Right... I joined Visa through a traineeship that combined the job with a full-time graduate diploma at NUS... that's why the dates overlap. The programme has since been discontinued.
 
 > Held back: top of the cohort; the master's came later, part-time, alongside Millennium.
 
+Q: You had no C++ or q before Millennium?
+K: no c++, no q before, learned c++, learned q, before millennium
+Right... I started on the post-trade checks. I picked up q from the team's scripts, and C++ on the replay rig... with backend engineers reviewing it all. The hot-path work came about two years in.
+
+> Held back: also the Python side of the regression framework; KX's documentation for q.
+
+Q: Your resume lists scikit-learn, R and Bash. Give me examples.
+K: scikit-learn, sklearn, r and bash, resume lists
+Sure... scikit-learn was at Visa, where I prototyped an anomaly model for dashboards... though we shipped the simpler baseline. R was porting an analyst's prototype into Python. And Bash is the host-profile check.
+
+> Held back: the model beat the seasonal median by only a few percent and was harder to explain; diffing outputs showed R's mad() scales by 1.4826; the profiling scripts are Bash too.
+
 Q: The replay rig. What did it catch?
 K: replay rig, what did it catch, five bugs, thundering herd, favourite project
 Five bugs in its first six months as a release gate... mostly around failover. The one I remember is a thundering herd... every client reconnecting at once after a Solace failover.
 
 > Held back: it runs in Jenkins; the herd was fixed with jitter; a Kafka consumer exceeding its max poll interval in bursts and rebalancing over and over.
+
+Q: How long does it take to reproduce a production incident?
+K: reproduce a production incident, reproduce an incident, one command, replay command
+It used to be slow... finding Kafka offsets by hand, and editing config. So I wrapped the replay rig in one command... you give it a date, a time window and the symbols.
+
+> Held back: also venue, speed and an optional fault; on a host not entitled to exchange data it refuses the real capture and offers the synthetic set.
 
 Q: Kafka at Millennium: upstream or downstream for you, and who is the main consumer?
 K: kafka, upstream, downstream, primary consumer, main consumer
@@ -693,6 +767,12 @@ K: kdb checks, kdb+ checks, post-trade checks, post trade, data validation layer
 I own our intraday post-trade checks. They compare what we think we traded with what the brokers report... so a break shows up in about five minutes, instead of the next morning.
 
 > Held back: prices and positions too. Compliance owns the rules, Middle Office the official reconciliation; yours are the early warning.
+
+Q: How do you hand over at the end of a shift?
+K: hand over, handover, end of a shift, shift handover
+From data, not from memory. A small script builds the handover note... the morning checks, the breaks with their owners, and open follow-ups. So the next person reads one page... and knows what's still open.
+
+> Held back: every alert links to a runbook kept in git; gaps and how they were backfilled are listed too.
 
 ## Round 3 · Production debugging, Linux and Bash
 Q: You're paged: an overnight research job failed. Walk me through it.
@@ -723,11 +803,35 @@ Probably native memory... tracemalloc only sees Python allocations. So NumPy buf
 
 > Also, if asked: forked workers touching shared pages (copy-on-write), and malloc holding freed memory.
 
+Q: SIGTERM, SIGKILL and SIGHUP: what's the difference?
+K: sigterm, sigkill, sighup, signals, difference between signals
+TERM asks a process to stop, and it can catch that to shut down cleanly... KILL can't be caught at all. HUP usually means reload the config. So I always try TERM first.
+
+> Held back: exit codes are 128 plus the signal: 137 KILL, 139 SEGV, 143 TERM.
+
 Q: The disk is full, but du adds up to far less than df shows.
 K: disk is full, disk full, du, df shows
 Usually that's deleted files... still held open by a process. I'd find them with lsof... then restart whatever is holding them.
 
 > Held back: lsof plus L one; truncating the file works if you cannot restart.
+
+Q: Load average is high, but CPU usage is low. What's going on?
+K: load average, high load, low cpu, io wait, iowait
+Load also counts tasks that are waiting on I/O, not just the ones using CPU... so it's usually a slow disk, or a network mount. I'd check with vmstat and iostat.
+
+> Held back: uninterruptible (D state) tasks; vmstat 1 and iostat -x 1.
+
+Q: A job dies with "too many open files".
+K: too many open files, file descriptor, fd leak, ulimit
+Either it's leaking file descriptors, or the limit is just too low. I'd count the process's open descriptors over time... if the number keeps climbing, it's a leak.
+
+> Held back: ls /proc/PID/fd, or lsof -p; the limit is ulimit -n.
+
+Q: A C++ service crashed overnight. How do you find out why?
+K: core dump, c++ crash, crashed overnight, segfault, coredumpctl
+I'd look for a core dump first... open it in gdb, and get the backtrace of the thread that crashed. That's why we build with debug symbols, even for release.
+
+> Held back: ulimit -c unlimited or systemd-coredump; coredumpctl gdb, then bt; exit code 139 is a segfault.
 
 Q: It works when I run it by hand but fails under cron.
 K: cron, by hand, fails under cron
@@ -762,6 +866,18 @@ K: packet arriving, packet, recv, receive path
 The network card puts it in a ring... and raises an interrupt. The kernel processes it into the socket buffer... and recv copies it out.
 
 > Kernel bypass skips everything from the interrupt on. Say you haven't used it in production.
+
+Q: epoll: level-triggered or edge-triggered?
+K: epoll, level-triggered, edge-triggered, level triggered, edge triggered
+Level-triggered keeps reporting while there's still data to read. Edge-triggered only reports a change... so you have to read until the socket is empty, or you can stall.
+
+> Held back: non-blocking reads until EAGAIN; EPOLLEXCLUSIVE avoids a thundering herd when many waiters share one descriptor.
+
+Q: What's the fastest way to pass messages between two processes on one box?
+K: fastest ipc, ipc, between two processes, shared memory, inter-process
+Shared memory... a ring buffer that both processes map. After setup there are no system calls at all. Sockets and pipes cost a system call and a copy... for every message.
+
+> Held back: mmap; it is the same SPSC ring, across processes; loopback TCP costs the most.
 
 Q: Give me a Bash script you rely on.
 K: bash script, script you rely on, host-profile, host profile check
@@ -949,11 +1065,23 @@ I'd use merge as-of, by symbol, going backward in time. So each trade gets the l
 
 > Held back: both frames sorted on time first.
 
+Q: Views versus copies in NumPy?
+K: views vs copies, views versus copies, numpy view, chained indexing, fancy indexing
+A plain slice gives a view onto the same memory... but indexing with a mask or a list gives a copy. That's why chained assignment in pandas can silently write to a copy... so I use loc.
+
+> Held back: df[mask]["x"] = 1 is the trap, .loc[mask, "x"] is the fix; a C-contiguous array is cache-friendly along its last axis.
+
 Q: What is the GIL, and how do you get around it?
 K: gil, global interpreter lock, free-threaded
 It's CPython's global lock... so only one thread runs Python code at a time. For CPU-heavy work I'd use separate processes instead... threads are still fine for I/O.
 
 > Held back: or C++ extensions that release the GIL.
+
+Q: How do you pass a big array from Python to C++ without copying it?
+K: without copying, zero-copy, pybind11, array to c++, buffer
+Through pybind11... the C++ side takes the NumPy array type and reads its buffer directly, so nothing is copied. And I release the GIL while the C++ runs.
+
+> Held back: py::array_t of double with c_style and forcecast (zero-copy only if it is already contiguous doubles); py::gil_scoped_release; your batched order API makes one call per batch, not per order.
 
 Q: Write a retry decorator for flaky network calls.
 K: retry decorator, flaky network, retry
@@ -1149,6 +1277,90 @@ int largestPositiveAndSubset(const std::vector<int>& a) {
 
 That's linear time... and constant space.
 
+Q: Coding: return the k-th permutation of the numbers 1 to n, in lexicographic order. Example: n = 3, k = 3 gives "213".
+K: k-th permutation, kth permutation, permutation, lexicographic, factorial number system
+Okay so... I'd build it one digit at a time. Each choice of first digit covers a block of n minus one factorial permutations... so dividing k by that block size picks the digit.
+
+```cpp
+#include <string>
+#include <vector>
+
+std::string getPermutation(int n, int k) {
+    // fact[i] = i! = how many ways to arrange i remaining digits
+    std::vector<int> fact(n, 1);
+    for (int i = 1; i < n; ++i) fact[i] = fact[i - 1] * i;
+    std::string pool;                      // digits not used yet, in sorted order
+    for (int i = 1; i <= n; ++i) pool += char('0' + i);
+    std::string out;
+    --k;                                   // zero-based makes the division clean
+    for (int i = n - 1; i >= 0; --i) {
+        int idx = k / fact[i];             // which block of size i! holds k?
+        k %= fact[i];                      // position inside that block
+        out += pool[idx];
+        pool.erase(idx, 1);                // that digit is used up
+    }
+    return out;
+}
+```
+
+The erase makes it n squared... which is fine for small n.
+
+> If asked about a huge n: factorials overflow, so only the last twenty or so positions can move; the prefix stays in sorted order.
+
+Q: Coding: keep a VWAP over the last T nanoseconds of trades, with constant-time updates.
+K: rolling vwap, vwap over the last, time-window vwap, window vwap, rolling mean
+I'd keep a queue of the trades in the window, plus two running sums... notional and volume. A new trade adds to the sums... and old trades are subtracted as they fall out.
+
+```cpp
+#include <cstdint>
+#include <deque>
+#include <optional>
+
+class RollingVWAP {
+public:
+    explicit RollingVWAP(int64_t window_ns) : window_ns_(window_ns) {}
+
+    void on_trade(int64_t ts_ns, int64_t px_ticks, int64_t qty) {
+        q_.push_back({ts_ns, px_ticks, qty});
+        // integer ticks keep the sums exact: no float drift from add then subtract
+        notional_ += static_cast<__int128>(px_ticks) * qty;
+        volume_ += qty;
+        evict(ts_ns);
+    }
+
+    std::optional<double> vwap_ticks(int64_t now_ns) {
+        evict(now_ns);                              // time can move on with no trades
+        if (volume_ == 0) return std::nullopt;      // empty window: no price, not zero
+        return static_cast<double>(notional_) / static_cast<double>(volume_);
+    }
+
+private:
+    struct Trade { int64_t ts_ns, px_ticks, qty; };
+    void evict(int64_t now_ns) {
+        // each trade is pushed once and popped once, so an update is O(1) amortised
+        while (!q_.empty() && q_.front().ts_ns <= now_ns - window_ns_) {
+            notional_ -= static_cast<__int128>(q_.front().px_ticks) * q_.front().qty;
+            volume_ -= q_.front().qty;
+            q_.pop_front();
+        }
+    }
+    int64_t window_ns_;
+    std::deque<Trade> q_;
+    __int128 notional_{0};      // ticks times quantity can pass 64 bits in a busy window
+    int64_t volume_{0};
+};
+```
+
+And the price stays in integer ticks... so the sums never drift.
+
+> If asked about the hot path: swap the deque for a pre-sized ring buffer, and handle out-of-order timestamps explicitly.
+
+Q: Build a hash map from scratch. Chaining or open addressing?
+K: hash map, hashmap, from scratch, chaining, open addressing, linear probing
+Open addressing, with linear probing... it's one flat array, so lookups stay in cache, and there's no allocation per insert. I'd keep it about half full... and size it up front.
+
+> Held back: power-of-two capacity with mask indexing; a mixing hash; backward-shift deletion instead of tombstones; incremental rehash if it must grow.
+
 Q: Coding: expand a serial and parallel task spec such as "A > (B | C) > D" into dependency edges.
 K: task spec, serial and parallel, expand a serial, workflow spec, dependency edges
 It's a small grammar... so I'd write a recursive descent parser. Each piece returns its first and last tasks... and I join them with edges.
@@ -1266,6 +1478,10 @@ Q: Terraform, Ansible?
 K: terraform, ansible, infrastructure as code, iac
 Honestly... I haven't owned either one. I understand what they're for... and the closest thing I've built is our host-profile check.
 
+Q: Docker and Kubernetes?
+K: docker, kubernetes, k8s, containers, compose
+Docker I use every day... our local replay environment runs on Docker Compose. Kubernetes I only know as a user, not as an operator... so I'd be learning that side.
+
 Q: The research pipeline fails a few nights a week, and someone reruns it by hand. What do you do?
 K: fails a few nights, reruns it by hand, pipeline fails, research pipeline
 First I'd go through a few weeks of failures... and group them by cause. Then fix the biggest group... not each night.
@@ -1275,6 +1491,18 @@ First I'd go through a few weeks of failures... and group them by cause. Then fi
 Q: Unit tests prove a check works in Jenkins. How do you know it's alive in production today?
 K: alive in production, canary, checks are blind, know it's alive
 A canary each morning... a job writes a few known-bad records... and each one has to come back as an alert.
+
+Q: The market-data team changes the message schema. How do you avoid breaking?
+K: message schema, schema change, schema, contract, market-data team changes
+I treat the schema as a contract. A check on our side runs on every schema change... fields can only be added, and last year's recorded days still have to decode.
+
+> Held back: an enum value never changes meaning; the previous consumer build must ignore new fields, because handlers and consumers upgrade on different days; they own the schema, you own the consumer-side check.
+
+Q: How do you stop a stale snapshot from giving a false pass?
+K: stale snapshot, false pass, snapshot, intraday snapshot
+The snapshot's key includes the versions of everything it depends on... the state format, the strategy config, and the reference data. So if any of those change, it misses... and fails loudly.
+
+> Held back: rebuilt snapshots must give the same orders as a run from the open, on a few sample days; written to a temp file, then renamed.
 
 Q: Quarantined flaky tests usually become a graveyard. How did you stop that?
 K: flaky tests, quarantine, graveyard
@@ -1289,6 +1517,12 @@ I'd replay market data in time order through one event queue... the strategy rea
 > Held back: point-in-time data, so the strategy never sees the future.
 
 > Let the interviewer steer from here. If asked how backtests lie: lookahead, survivorship, optimistic fills, overfitting.
+
+Q: What are the biggest ways a backtest lies?
+K: backtests lie, backtest lies, lookahead, survivorship, overfitting
+Lookahead is the big one... using information you wouldn't have had at that moment. Then fills that are too optimistic. And overfitting... from trying too many parameters on the same data.
+
+> Held back: exchange instead of receive timestamps, restated reference data; survivorship from today's listings; keep a held-out period and compare simulated with live fills.
 
 Q: Today's live PnL is well below what the simulator says. How do you split the problem?
 K: live pnl, simulator says, split the problem, sim vs live
@@ -1305,11 +1539,23 @@ The stack... allocating there is just moving a pointer, and that memory is alrea
 
 > Held back: malloc can mean locks, fragmentation and page faults.
 
+Q: What is the sizeof a struct holding a char, an int, then a char? Why care?
+K: struct padding, sizeof, padding, char int char, alignment
+Twelve bytes... the int needs four-byte alignment, so there are three bytes of padding after each char. Putting the int first makes it eight.
+
+> Held back: on a hot path, keep the fields read together on one cache line; avoid pragma pack, it creates unaligned access.
+
 Q: Describe virtual memory. Why care on a trading box?
 K: virtual memory, page table, page fault, tlb, huge page
 Each process gets its own address space... mapped through page tables. On a trading box... the thing you worry about is page faults.
 
 > If asked what you do about it: pre-fault and lock the pools before the open; huge pages for big buffers.
+
+Q: Processes versus threads, and what does fork do?
+K: processes vs threads, processes versus threads, fork, copy-on-write
+Threads share one address space, and processes don't. Fork duplicates the process, but copy-on-write... so memory is only really copied when one side writes to it.
+
+> Held back: in a multithreaded parent only the calling thread survives the fork, so exec quickly or you may inherit held locks.
 
 Q: What is undefined behaviour, and why should a trading firm care?
 K: undefined behaviour, undefined behavior, ub, sanitizer
@@ -1333,6 +1579,12 @@ Each object has a pointer to its class's vtable... so a virtual call is an indir
 
 > If asked for the alternative: templates or CRTP, or mark the class final so the compiler can devirtualise.
 
+Q: What does a branch mispredict cost, and when would you go branchless?
+K: branch mispredict, branch prediction, branchless, cmov, mispredict
+Roughly fifteen to twenty cycles, to refill the pipeline. But a predictable branch is almost free... so I'd only go branchless where the branch depends on the data, and I'd measure first.
+
+> Held back: conditional moves, masks or arithmetic selects; the likely attribute only changes code layout; perf stat counts branch misses.
+
 Q: How do std::vector and std::unordered_map work inside?
 K: std::vector, unordered_map, push_back, rehash, vector work inside
 A vector is one contiguous block... so growing it copies everything. An unordered map is separate nodes... so lookups chase pointers.
@@ -1345,15 +1597,39 @@ Partly... the reference count is atomic, so copying it is safe. The object it po
 
 > Held back: one shared pointer written from two threads is also a race.
 
+Q: std::move versus std::forward?
+K: std::move, std::forward, move vs forward, perfect forwarding, rvalue
+Move is an unconditional cast to an rvalue... it just says this object can be stolen from. Forward only casts if the caller passed an rvalue... so a template passes its arguments on unchanged.
+
+> Held back: forwarding references, as in emplace_back; returning std::move of a local blocks copy elision.
+
 Q: Two threads each take the same two mutexes, and the process hangs now and then. How do you confirm it and fix it?
 K: deadlock, two mutexes, lock order, hangs now and then, lock ordering
 Probably the two threads take the locks in opposite orders. I'd dump every thread's stack to confirm... then fix one order.
+
+Q: volatile versus std::atomic?
+K: volatile, std::atomic, volatile vs atomic, atomic
+Volatile only stops the compiler from caching a read or a write... it's meant for hardware registers. It gives no atomicity between threads... so shared state has to be atomic.
+
+> Held back: sharing a plain volatile between threads is still a data race; choose the memory order deliberately.
 
 Q: TCP versus UDP. How does TCP actually work?
 K: tcp vs udp, tcp versus udp, how does tcp work, nagle
 TCP is a connection... with ordering and retransmission. UDP just sends datagrams. So market data is usually UDP... and orders go over TCP.
 
 > Held back: handshake, sequence numbers, ACKs; market data is multicast.
+
+Q: Is there a TCP setting that hurts latency?
+K: tcp setting, nagle, tcp_nodelay, delayed ack, bites latency
+Nagle's algorithm. It holds back small writes until earlier data is acknowledged... which can add tens of milliseconds. So order connections turn it off... and send each message in one write.
+
+> Held back: the option is TCP_NODELAY; the delay comes from Nagle meeting delayed ACK on the other side.
+
+Q: How do two machines synchronise their clocks over a network?
+K: synchronise clocks, synchronize clocks, clock sync, ntp, ptp
+They exchange timestamped messages in both directions... and assume the delay is the same each way, which gives the offset. That's NTP. For trading you'd use PTP... with timestamps taken in the network card.
+
+> Held back: an asymmetric path is the main error source; you used network-card hardware timestamps in the home lab.
 
 Q: You mentioned handing Solace callbacks to a worker through a ring. Code an SPSC ring buffer.
 K: spsc, ring buffer, lock-free, lock free, single producer
@@ -1413,6 +1689,54 @@ Q: Why relaxed on your own index but acquire on the other side's?
 K: relaxed, acquire, memory order, own index
 Only the producer writes the tail... so reading my own index needs no ordering. The acquire... pairs with the other side's release.
 
+Q: Coding: implement an LRU cache with constant-time get and put.
+K: lru cache, lru, least recently used
+A hash map for the lookup, plus a linked list kept in order of use... most recent at the front. Every access moves that entry to the front... and when it's full, I drop the back.
+
+```cpp
+#include <cstddef>
+#include <list>
+#include <optional>
+#include <unordered_map>
+#include <utility>
+
+class LRU {
+    std::size_t cap_;
+    std::list<std::pair<int, int>> items_;      // (key, value); front = most recent
+    // the map points straight at the list node, so nothing ever walks the list
+    std::unordered_map<int, std::list<std::pair<int, int>>::iterator> idx_;
+public:
+    explicit LRU(std::size_t cap) : cap_(cap) {}
+
+    std::optional<int> get(int k) {
+        auto it = idx_.find(k);
+        if (it == idx_.end()) return std::nullopt;
+        // splice relinks the node to the front: O(1), and iterators stay valid
+        items_.splice(items_.begin(), items_, it->second);
+        return it->second->second;
+    }
+
+    void put(int k, int v) {
+        if (auto it = idx_.find(k); it != idx_.end()) {
+            it->second->second = v;             // existing key: update, mark as used
+            items_.splice(items_.begin(), items_, it->second);
+            return;
+        }
+        if (cap_ == 0) return;                  // a zero-size cache stores nothing
+        if (items_.size() == cap_) {            // full: evict the least recent
+            idx_.erase(items_.back().first);
+            items_.pop_back();
+        }
+        items_.emplace_front(k, v);
+        idx_[k] = items_.begin();
+    }
+};
+```
+
+So get and put... are both constant time.
+
+> If asked to make it low-latency: std::list allocates on every insert, so pre-allocate a slab of nodes linked by index, plus an open-addressed map sized up front.
+
 Q: What have you actually done below the socket API?
 K: below the socket api, kernel bypass, home lab, ef_vi, dpdk
 Not in production, honestly... ours stops at kernel TCP. At home I built a small UDP benchmark... between two old desktops.
@@ -1460,6 +1784,24 @@ WHERE seq > prev_seq + 1;
 
 So each row... is one gap.
 
+Q: In SQL: remove duplicate fills from the drop copy.
+K: deduplicate, duplicate fills, dedupe, row_number, remove duplicates
+I'd number the rows within each execution ID, by receive time... and keep only the first one.
+
+```sql
+-- the same execution can arrive more than once, after a resend
+SELECT *
+FROM (
+    SELECT d.*,
+           -- rn = 1 is the first copy we received of that execution
+           ROW_NUMBER() OVER (PARTITION BY exec_id ORDER BY recv_time) AS rn
+    FROM drop_copy_fills d
+) x
+WHERE rn = 1;
+```
+
+So the later copies... are just dropped.
+
 Q: Why does 0.1 + 0.2 not equal 0.3, and how do you compare floats?
 K: 0.1 + 0.2, compare floats, floating point, isclose
 Neither number is exact in binary... so the sum is slightly off. I compare with a tolerance... and for prices I use integer ticks.
@@ -1469,6 +1811,12 @@ K: golden-file, golden file, floating point break, summation order
 Yeah... changing the order of a sum changes the last bits. So PnL gets a tolerance... and counts have to match exactly.
 
 > Held back: fast-math and FMA are the usual triggers.
+
+Q: Is there anything in floating point that hurts latency?
+K: denormal, denormals, subnormal, floating point latency, flush-to-zero
+Denormals... values extremely close to zero, like a moving average that's decaying away. Arithmetic on those can be many times slower on some CPUs... so you flush them to zero.
+
+> Held back: the flush-to-zero and denormals-are-zero flags, or clamp tiny values yourself.
 
 Q: Write a standard deviation, then make it streaming. When does the naive version fail?
 K: standard deviation, welford, streaming, naive version
@@ -1502,6 +1850,16 @@ K: six sixes, consecutive sixes, expected rolls
 I'd set up a recurrence on the streak length... each roll either extends it or resets it. It comes to about fifty-six thousand.
 
 > If asked for it: T k equals six T k minus one, plus six. So six plus six squared, up to six to the sixth.
+
+Q: Does the sequence 6-5-6 take more or fewer rolls than 6-6-6?
+K: 6-5-6, 6-6-6, six five six, overlap, more or fewer rolls
+Fewer. The more a pattern overlaps with itself, the longer it takes on average. Six-six-six overlaps at every length... so it's two fifty-eight rolls, against two twenty-two.
+
+> If asked for it: add six to the power of each self-overlap length. 216 + 36 + 6 = 258, against 216 + 6 = 222.
+
+Q: Eight balls, one is heavier. What's the fewest weighings to find it?
+K: eight balls, 8 balls, heavier ball, weighings, balance
+Two. I'd weigh three against three... if they balance, it's one of the other two, and one more weighing settles it. Otherwise I take the heavier three... and weigh one against one.
 
 ## Round 8 · ML, GPU and trading-system depth
 Q: Explain how a neural network trains.
@@ -1553,9 +1911,31 @@ Okay so... one order book per symbol. Each price level holds a queue in arrival 
 
 > Let the interviewer steer from here. Boundary: you worked around a matching-engine simulator; you did not write one.
 
+Q: How do you do pre-trade risk checks without blowing the latency budget?
+K: pre-trade risk, pretrade risk, risk checks, fat finger, latency budget
+Inline, right before the order goes out... and nothing can bypass them. They're simple comparisons on data already in cache... a price collar, a size limit, and the worst-case position.
+
+> Held back: also self-trade and a rate limiter; around a hundred nanoseconds; the worst-case position includes open orders.
+
 Q: You send a cancel and get a fill. What happened, and what does your position say?
 K: cancel and get a fill, cancel-vs-fill, too late to cancel
 That's a race... the fill crossed my cancel in flight. So the position includes the fill... and a cancel isn't done until it's acked.
+
+Q: When does open quantity come down: when you send the cancel, or when it's acknowledged?
+K: open quantity, pending open, cancel-send, cancel-ack, cancel ack
+Only on the acknowledgement, or on a fill. If I reduced it when I sent the cancel... and then got filled in flight, I'd be over my position limit without knowing.
+
+Q: The FIX session drops and reconnects with a sequence gap. What happens?
+K: fix session, sequence gap, resend request, reconnects, possdup
+Whichever side sees the gap asks for a resend. The other side replays the missing messages, flagged as possible duplicates... so downstream, I'd dedupe by execution ID.
+
+> Held back: ResendRequest, PossDupFlag, and SequenceReset-GapFill to skip admin messages; your drop-copy check once caught a broker feed that stopped after a session reset.
+
+Q: Most of our passive fills come just before the price moves against us, much worse than the backtest. What do you check?
+K: passive fills, adverse selection, moves against us, queue position, toxic
+Queue position first. If an amend accidentally sends us to the back of the queue... then we only get filled when a sweep clears the whole level, and that's exactly the toxic flow.
+
+> Held back: next, a lagging input to fair value, or lookahead in the backtest (exchange timestamps instead of receive time); replay an hour of live capture through the simulator and compare the decisions.
 
 ## Round 9 · Final round: team lead and researcher
 Q: Something breaks during trading hours and you're the only one awake. What do you do?
@@ -1584,6 +1964,10 @@ A messaging change was due before a busy session... tested only on synthetic fee
 
 > Held back: it was a thundering herd in reconnect defaults already live, not in the change itself; the fix was backoff with jitter.
 
+Q: So the change itself wasn't the problem?
+K: change wasn't the problem, wasn't the problem, so the change
+No... and I said so at the time. The risk was shipping anything untested under failover. Every client had the same fixed retry wait... so they'd have reconnected together at the next real failover anyway.
+
 Q: Tell me about an incident you caused.
 K: incident you caused, production incident, mistake, went wrong in production
 My async logging rollout on the order path. At the first live open, the trading thread ended up waiting on the logger... and some orders went out late. I switched it back within a minute.
@@ -1595,6 +1979,12 @@ K: claude code skills, what is a skill, ai-written code, ai tools, harness
 A skill is a folder of instructions that Claude loads when it's relevant... mine holds our team's test conventions. And AI-written code goes through the same review and tests as anyone else's.
 
 > Held back: first-pass approval went from about thirty percent to seventy; hot-path C++ needs a performance reviewer.
+
+Q: How do you know the skills helped, and not just a better model?
+K: skills helped, better model, how do you know the skills, not just a better model
+Honestly... I can't fully separate the two. It's a before and after, not a controlled experiment. What points to the skills is which review comments went away... the ones about our conventions fell by more than half.
+
+> Held back: two three-month windows of a bit over a hundred PRs each; the conventions are fixtures, sleeps, tolerances and golden files.
 
 Q: What's your biggest weakness?
 K: weakness, biggest weakness
@@ -1664,12 +2054,12 @@ A couple, if that's okay... How much of the week is firefighting versus developm
     const state = {
       idx: -1,                 // question on screen (-1 = not started)
       phase: 'idle',           // idle | asking | question | thinking | streaming | answered | end
-      speed: 'fast', textSize: 'm', typeQ: true, showCues: true,
+      speed: 'fast', textSize: 'm', typeQ: true, showCues: true, showPace: true,
       done: {},                // idx -> true once its answer has been shown
       timers: [], rafId: null, cur: null,
       codeStore: Object.create(null), codeCounter: 0
     };
-    const PERSIST = ['idx', 'speed', 'textSize', 'typeQ', 'showCues', 'done'];
+    const PERSIST = ['idx', 'speed', 'textSize', 'typeQ', 'showCues', 'showPace', 'done'];
     function save() {
       try {
         const out = {};
@@ -1966,6 +2356,80 @@ A couple, if that's okay... How much of the week is firefighting versus developm
       return best;
     }
 
+    /* ---------------- Answer pace counter ----------------
+       A count-up timer for the answer only (never the question). The target is PACE_WPM over the words that
+       are actually said: the spoken lines, plus the comments inside a code block. The code itself, the private
+       cue notes and the "..." pause marks are not counted as words; the pauses are what the slow rate allows for.
+       Green = the target has been reached. Leaving the answer well before the target = "Slow down". */
+    const PACE_WPM = 110;
+    const PACE_FAST = 0.85;                                  // under this share of the target = too fast
+    const paceLimit = (t) => t * 1.3 + 2;                    // past this the answer is running long
+    const sayCount = (s) => s.split(/\s+/).filter((w) => /[A-Za-z0-9]/.test(w)).length;
+    function spokenWords(body) {
+      let n = 0;
+      parseSegments(body).forEach((seg) => {
+        if (seg.type === 'code') {
+          const l = (seg.lang || '').toLowerCase();
+          const rx = ['python', 'py', 'sh', 'bash', 'shell', 'yaml'].includes(l) ? /(?:^|\s)#(?!!)(.*)$/
+            : l === 'sql' ? /--(.*)$/ : l === 'q' ? null : /\/\/(.*)$/;
+          if (rx) seg.code.split('\n').forEach((line) => { const m = rx.exec(line); if (m) n += sayCount(m[1]); });
+        } else {
+          seg.text.split('\n').forEach((line) => { if (!/^\s*>/.test(line)) n += sayCount(line.replace(/\.{3,}|…/g, ' ')); });
+        }
+      });
+      return n;
+    }
+    FLAT.forEach((it) => { it.sayWords = spokenWords(it.body); it.paceSec = it.sayWords * 60 / PACE_WPM; });
+
+    const pace = { on: false, t0: 0, item: null, tick: null, verdict: null };
+    const mmss = (sec) => { const s = Math.max(0, Math.round(sec)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+    function paintPace() {
+      const bar = $('paceBar');
+      bar.hidden = !state.showPace;
+      if (!state.showPace) return;
+      let cls = '', time = '0:00', msg = `Answer timer · counts up when the answer appears · ${PACE_WPM} words a minute`, fill = 0;
+      if (pace.on) {
+        const e = (performance.now() - pace.t0) / 1000, t = pace.item.paceSec;
+        cls = e < t ? 'run' : e <= paceLimit(t) ? 'ok' : 'over';
+        time = mmss(Math.floor(e));
+        fill = Math.min(1, e / t);
+        msg = (cls === 'ok' ? 'Good pace · ' : cls === 'over' ? 'Running long · ' : '') + `aim for ${mmss(t)} · ${pace.item.sayWords} words`;
+      } else if (pace.verdict) {
+        const v = pace.verdict, wpm = Math.round(v.words / Math.max(v.sec, 0.5) * 60);
+        cls = 'v-' + v.kind;
+        time = mmss(Math.floor(v.sec));
+        fill = Math.min(1, v.sec / v.t);
+        const lead = v.kind === 'fast' ? 'Slow down' : v.kind === 'near' ? 'Just under' : v.kind === 'good' ? 'Good pace' : 'A bit long';
+        msg = `${lead} · Q${v.q} took ${mmss(Math.floor(v.sec))}, aim ${mmss(v.t)}` + (wpm <= 400 ? ` · ${wpm} wpm` : '');
+      }
+      bar.className = 'pace-bar' + (cls ? ' ' + cls : '');
+      $('paceTime').textContent = time;
+      $('paceMsg').textContent = msg;
+      $('paceFill').style.width = (fill * 100).toFixed(1) + '%';
+    }
+    function startPace(it) {
+      if (!state.showPace) return;
+      clearInterval(pace.tick);
+      pace.on = true; pace.t0 = performance.now(); pace.item = it; pace.verdict = null;
+      pace.tick = setInterval(paintPace, 200);
+      paintPace();
+    }
+    /* judge = the answer was fully on screen and the user is moving on, so say how the pace was */
+    function stopPace(judge) {
+      if (!pace.on) { if (!judge) { pace.verdict = null; paintPace(); } return; }
+      clearInterval(pace.tick); pace.tick = null; pace.on = false;
+      if (judge) {
+        const sec = (performance.now() - pace.t0) / 1000, t = pace.item.paceSec;
+        const kind = sec < t * PACE_FAST ? 'fast' : sec < t ? 'near' : sec <= paceLimit(t) ? 'good' : 'long';
+        pace.verdict = { kind, sec, t, q: pace.item.idx + 1, words: pace.item.sayWords };
+      } else pace.verdict = null;
+      paintPace();
+    }
+    function setPace(on) {
+      if (!on) stopPace(false);
+      setAnd('showPace', on);
+    }
+
     /* ---------------- Top bar + controls ---------------- */
     function setTopStatus(kind, htmlText) {
       $('statusDot').className = `dot ${kind}`;
@@ -2002,6 +2466,8 @@ A couple, if that's okay... How much of the week is firefighting versus developm
       document.body.classList.toggle('ts-xl', state.textSize === 'xl');
       $('typeQCheck').checked = !!state.typeQ;
       $('cueCheck').checked = !!state.showCues;
+      $('paceCheck').checked = !!state.showPace;
+      if (!pace.on) paintPace();
       $('progressHint').textContent = `${doneCount()} of ${N} answers shown so far` + (it ? ` · now on question ${state.idx + 1} (Round ${it.cat.round})` : '') + '. Progress is kept in this browser.';
     }
     function setAnd(key, val) { state[key] = val; save(); updateUI(); }
@@ -2050,7 +2516,9 @@ A couple, if that's okay... How much of the week is firefighting versus developm
     /* ---------------- Step 1: the question comes out ---------------- */
     function showQuestion(i, opts) {
       opts = opts || {};
+      const judge = state.phase === 'answered';   // only a fully shown answer gets a pace verdict
       finishNow(true);                      // settle whatever was on screen
+      stopPace(judge);
       clearTimers();
       const it = FLAT[i];
       state.idx = i;
@@ -2100,6 +2568,7 @@ A couple, if that's okay... How much of the week is firefighting versus developm
       const cur = state.cur;
       if (!cur) return;
       clearTimers();
+      cur.paced = false;
       const text = bodyOf(cur.item);
       const hasCode = text.includes(FENCE);
       const effort = hasCode ? 'medium' : 'low';
@@ -2136,7 +2605,7 @@ A couple, if that's okay... How much of the week is firefighting versus developm
       };
       let pos = 0;
       const pump = () => {
-        if (cur.tFirst === null) { cur.tFirst = performance.now(); state.phase = 'streaming'; }
+        if (cur.tFirst === null) { cur.tFirst = performance.now(); state.phase = 'streaming'; cur.paced = true; startPace(cur.item); }
         // position comes from the clock, so a throttled background tab catches up instead of crawling
         const frac = Math.min(1, (performance.now() - cur.tFirst + stepMs) / streamMs);
         pos = Math.max(pos, Math.ceil(frac * text.length));
@@ -2156,6 +2625,7 @@ A couple, if that's okay... How much of the week is firefighting versus developm
       cur.bodyEl.innerHTML = renderAnswer(cur.text, cur.prefix, { final: true });
       state.phase = 'answered';
       state.done[state.idx] = true;
+      if (!cur.paced) { cur.paced = true; startPace(cur.item); }
       if (instant || cur.tFirst === null) {
         setTopStatus('', `<strong>Q${state.idx + 1}</strong> · <strong>instant</strong> · ${cur.effort}`);
       } else {
@@ -2201,7 +2671,8 @@ A couple, if that's okay... How much of the week is firefighting versus developm
       showQuestion(it.idx);
     }
     function showEnd() {
-      finishNow(true); clearTimers();
+      const judge = state.phase === 'answered';
+      finishNow(true); stopPace(judge); clearTimers();
       state.phase = 'end';
       const stream = $('stream');
       const prev = stream.lastElementChild;
@@ -2216,7 +2687,7 @@ A couple, if that's okay... How much of the week is firefighting versus developm
     }
     function restart(skipConfirm) {
       if (!skipConfirm && doneCount() && !confirm('Start again from question 1 and clear the progress ticks?')) return;
-      clearTimers();
+      clearTimers(); stopPace(false);
       state.idx = -1; state.phase = 'idle'; state.done = {}; state.cur = null;
       state.codeStore = Object.create(null);
       save();
@@ -2226,7 +2697,7 @@ A couple, if that's okay... How much of the week is firefighting versus developm
       updateUI();
     }
     function clearChat() {
-      clearTimers();
+      clearTimers(); stopPace(false);
       state.cur = null; state.codeStore = Object.create(null);
       state.phase = 'idle';
       $('stream').innerHTML = `<div id="emptyHint" class="empty-hint">Screen cleared · your place is kept` +
