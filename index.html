@@ -400,6 +400,94 @@
     .send-btn.skip { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
     .end-box { border: 1px solid var(--border); background: var(--surface); border-radius: 10px; padding: 12px; font-size: 13.5px; color: var(--muted); }
     .end-box strong { color: var(--text); }
+
+    /* ---------- iPad mini landscape (1133 × 744 pt) and other wide landscape screens ----------
+       Bigger, higher-contrast text; spoken answer on the left, code on the right so both fit on one screen. */
+    :root { --muted: #5C5A53; }
+    @media (min-width: 1000px) and (orientation: landscape) {
+      :root { --say: 25px; --code: 15px; }
+      body.ts-l { --say: 28px; --code: 15.5px; }
+      body.ts-xl { --say: 31px; --code: 16px; }
+      html, body { font-size: 16px; }
+      .app { max-width: 1366px; }
+
+      .topbar {
+        min-height: calc(58px + env(safe-area-inset-top)); gap: 12px;
+        padding-left: max(22px, env(safe-area-inset-left)); padding-right: max(22px, env(safe-area-inset-right));
+      }
+      .dot { width: 10px; height: 10px; }
+      .metric-text { font-size: 14.5px; }
+      .cache-pill { font-size: 13.5px; padding: 4px 11px; }
+      .top-actions { gap: 8px; }
+      .btn-top { min-height: 44px; padding: 0 16px; font-size: 16px; border-radius: 11px; }
+      .btn-top.icon { width: 44px; padding: 0; font-size: 19px; }
+
+      .stream {
+        padding: 24px max(34px, env(safe-area-inset-right)) 30px max(34px, env(safe-area-inset-left));
+        gap: 32px;
+      }
+      .empty-hint { font-size: 17px; }
+      .turn { gap: 14px; }
+      .turn:not(:last-child) { opacity: 0.45; }
+      .user-pill {
+        font-size: 19.5px; line-height: 1.4; font-weight: 500; color: var(--text);
+        padding: 11px 17px; border-radius: 4px 16px 16px 16px; max-width: 52em;
+      }
+      .user-pill .src { font-size: 12.5px; }
+
+      .say, .saychunk { line-height: 1.55; letter-spacing: 0.002em; }
+      .say { max-width: 34em; }
+      .say p, .saychunk p { margin-bottom: 0.55em; }
+      .pz { opacity: 0.7; }
+      .cue { font-size: 16px; border-left-width: 3px; padding-left: 10px; }
+      .assistant-body h4 { font-size: 14px; }
+      .wait-line, .thinking-line { font-size: 14.5px; }
+      .end-box, .note-box { font-size: 16.5px; padding: 14px 16px; }
+
+      /* Spoken left, code right (every answer has at most one code block and two spoken chunks) */
+      .split {
+        display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+        grid-template-rows: auto auto 1fr; column-gap: 30px; row-gap: 0; align-items: start;
+      }
+      .saychunk { grid-column: 1; }
+      .saychunk ~ .saychunk { margin-top: 0.6em; }
+      .codewrap { grid-column: 2; grid-row: 1 / span 3; }
+
+      .code-card { border-radius: 12px; }
+      .code-head { font-size: 13px; padding: 5px 8px 5px 12px; }
+      .code-btn { min-height: 40px; min-width: 60px; font-size: 14px; border-radius: 8px; }
+      .code-scroll { padding: 8px 0; }
+      .code-table { line-height: 1.55; }
+      .gutter { color: #8A877C; padding: 0 10px 0 8px; }
+      .cline { padding: 0 14px 0 12px; }
+
+      .composer {
+        padding: 10px max(22px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(22px, env(safe-area-inset-left));
+        gap: 12px;
+      }
+      .ctl-row { height: 50px; gap: 8px; }
+      .pills { border-radius: 12px; padding: 3px; }
+      .pill { font-size: 15px; min-height: 42px; padding: 0 14px; border-radius: 9px; }
+      .round-btn { min-height: 50px; padding: 0 14px; font-size: 15px; border-radius: 12px; }
+      .ctx-badge { display: none; }
+      .prompt-input { min-height: 50px; font-size: 17.5px; padding: 12px 15px; border-radius: 13px; }
+      .send-btn { height: 50px; min-width: 110px; font-size: 18px; border-radius: 13px; }
+
+      .modal { padding: 18px; gap: 14px; border-radius: 18px; }
+      .modal.big { max-width: 1040px; }
+      .modal-title { font-size: 19px; }
+      .field > label, .field-label { font-size: 15px; }
+      .hint { font-size: 14px; }
+      .seg-btn { font-size: 15.5px; min-height: 48px; }
+      .check-row { font-size: 15.5px; min-height: 44px; }
+      .check-row input { width: 22px; height: 22px; }
+      .text-input, .textarea { font-size: 17px; }
+      .bank-cat { font-size: 14px; margin-top: 10px; }
+      .bank-grid { gap: 8px; }
+      .bank-q { font-size: 16.5px; line-height: 1.4; padding: 11px 14px; min-height: 52px; }
+      .bank-q .num { font-size: 13px; }
+      .bank-q small { font-size: 12px; }
+    }
   </style>
 </head>
 <body>
@@ -1628,7 +1716,8 @@ So a few, if that's okay... What does the monitoring stack look like today... an
       return segs.filter((s) => s.type === 'code' || s.text.trim());
     }
 
-    /* One column at every width: spoken approach, then the code full width and wrapped, then the spoken wrap-up.
+    /* Phones and portrait: one column (spoken approach, code full width and wrapped, spoken wrap-up).
+       Wide landscape (iPad mini): CSS puts the spoken chunks on the left and the code on the right.
        opts.base  = previous code lines, to mark what changed.
        opts.hold  = the code currently on screen ({lang, lines}) for a code-related follow-up: it stays in place
                     while the answer streams, is swapped for the new code once that block is complete, and is kept
