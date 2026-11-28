@@ -600,71 +600,95 @@
 ## Round 2 · Hiring manager: resume and production stories
 Q: Introduce yourself.
 K: introduce yourself, self intro, your background, about yourself, go through your resume
-Sure... so I'm Ellyssa. I've been three-plus years... at Millennium on automated trading... mostly the C++ order path, market-data testing... and our post-trade checks... and I'm on the production-support rota... in Asia hours. Before that, Visa... data pipelines and APIs. And a part-time master's at NUS. The common thread... is performance and correctness in production.
+Sure... I'm Ellyssa. Three-plus years at Millennium on automated trading... the C++ order path, testing, post-trade checks. Before that, Visa... data pipelines.
+
+> Held back: the Asia-hours support rota; the part-time master's at NUS.
 
 Q: Why this role? In Round 1 your answer sounded like low-latency core development.
 K: why this role, why jump, why us, core development, interested in jump
-Yeah, fair... so I said I'd like to go... further down the stack. In this seat, I read that as... following every problem to its real root... through Python, the C++ underneath... Linux and the hardware. And I've been on a production rota for years... I actually like it. And the more I stabilise... the more performance work I get.
+Fair... by further down the stack, I meant following problems to their real root... Python, C++, Linux. And I actually like the production side.
 
 Q: You seem happy at Millennium. Why leave now?
 K: why leave, leaving millennium, why now, why are you leaving
-Honestly... I'm not running from anything... I like my team. The big pieces I set out to do... the order-path tuning, the replay rig, the checks... are delivered, and owned by the team now... so it's a natural point. And I'd rather move... while things are going well... and while I'm still learning fast.
+Honestly... I'm not running from anything. The big pieces I set out to do are delivered... so it's a natural point to move.
 
 Q: What does your team do, and what do you own?
 K: your team, what do you own, front office, responsibilities, responsible
-I'm on the Singapore team... of a global automated-trading group... supporting mid-frequency systematic strategies. I'm on the engineering side... the researchers own the signals. I worked on the C++ order path... with the backend team... built the market-data replay rig... and I own our kdb post-trade checks. And traders and operations... use my break views.
+A Singapore team in a global automated-trading group... mid-frequency systematic strategies. I'm on the engineering side... and I own our kdb post-trade checks.
+
+> Held back: the C++ order-path work with the backend team; the market-data replay rig; researchers own the signals.
 
 Q: Tell me about your production-support experience.
 K: production support, on call, on-call, rota, support experience
-At Millennium... I'm on the team's support rota... during Asia trading hours. Consumer gaps, the order path... and the post-trade checks page us. Feed problems go to the market-data team... and decisions go to the desk. And at Visa... I was on call for the ingestion pipeline... with freshness alerts firing... before a dashboard went stale.
+I'm on the team's support rota... Asia trading hours. The order path and the post-trade checks page us... feed problems go to market data.
+
+> Held back: decisions go to the desk; at Visa, on call for the ingestion pipeline with freshness alerts.
 
 Q: Give me a recurring problem you solved at the system level.
 K: recurring problem, system level, systemic, host image, c-state
-So after a host image update... open latency rose on a couple of hosts. Replay showed no code difference... so I asked infrastructure to run turbostat... and cores were in deep C-states... the image had dropped our latency settings. They restored them... and I added a startup check... that compares the host against the expected profile... and refuses to start on a mismatch.
+After a host image update... open latency rose on some hosts. The image had dropped our tuning... so I added a startup check.
+
+> Held back: replay showed no code difference; infrastructure ran turbostat and found deep C-states; the check refuses to start on a mismatch.
 
 > If asked "what if the check itself is wrong just before the open?": there is an explicit override flag, and using it is logged.
 
 Q: And an example of resolving something rather than escalating it.
 K: resolving, rather than escalating, drop copy, fix session reset, resolve
-Our drop-copy check flagged... missing fills from one broker. I traced it... to the broker's drop-copy session... which had stopped after a FIX session reset. I got it restarted... and the missing fills were backfilled... and reconciled the same afternoon. And it's a specific check now... so a silent session shows up... within minutes.
+Our drop-copy check flagged missing fills from one broker. Their drop-copy session had stopped after a FIX reset... I got it restarted, and backfilled.
+
+> Held back: reconciled the same afternoon; it is a specific check now, so a silent session shows within minutes.
 
 Q: Biggest C++ project. Walk me through the plus fifty percent.
 K: biggest c++ project, fifty percent, latency tuning, latency optimization, throughput, 50%
-So... latency tuning on our C++ execution gateway. At the open... orders come in clumps... and the tail broke our budget. So first I built a replay harness... open-loop, timed from the scheduled send... so queueing shows up in P ninety-nine. Then perf and flame graphs... found four costs... a mutex-guarded queue, hot-path allocations... synchronous logging... and string-built FIX messages. After the fixes... sustained throughput rose about fifty percent... same P ninety-nine budget.
+Latency tuning on our C++ gateway. The tail broke our budget at the open... so replay, then profiling... about fifty percent more throughput, same P ninety-nine.
 
 Q: What exactly did you change?
 K: what exactly did you change, what did you change, spsc ring, object pool
-Four things... an SPSC ring... in place of the mutex queue... pre-allocated pools and string views... instead of temporary strings and maps... binary log records... formatted on a background thread... and FIX templates with to-chars. The harness, the queue and the pooling were mine... the logging and FIX changes... I wrote with the component owners.
+Four things... an SPSC ring instead of the mutex queue... pre-allocated pools... background logging... and FIX templates. Some with the component owners.
+
+> Held back: harness, queue and pooling were yours; logging and FIX changes were written with the component owners.
 
 Q: How did you prove you didn't change behaviour?
 K: prove, change behaviour, change behavior, deterministic replay, didn't change
-Deterministic replay, mainly. So with seeded order IDs... and timestamps normalised... the same input day had to produce... byte-identical outbound FIX. The ring also ran under ThreadSanitizer... and long stress runs. Then everything shipped... behind config switches... and we watched P ninety-nine... through several opens... before full rollout.
+Deterministic replay, mainly... the same input day had to produce byte-identical outbound FIX. Then it shipped behind config switches.
+
+> Held back: seeded order IDs and normalised timestamps; the ring under ThreadSanitizer; P ninety-nine watched through several opens.
 
 Q: Why does a mid-frequency desk care about microseconds in its gateway?
 K: mid-frequency, care about microseconds, why microseconds, mid frequency
-Honestly... not for alpha. I couldn't show it in fills... broker and exchange latency is far larger. It was headroom. Queueing in our own gateway... was the one delay we controlled... alerts fired at every open... and we couldn't add strategies... without making it worse.
+Honestly... not for alpha. It was headroom. Queueing in our own gateway was the one delay we controlled... and alerts fired at every open.
 
 > If pressed for exact latency figures: "a budget of a few hundred microseconds" and "roughly tenfold at the open". No absolutes.
 
 Q: Your diploma dates overlap your Visa job. How did that work?
 K: diploma, overlap, dates overlap, traineeship, studied while working
-Right... so I joined Visa through a traineeship programme... that combined the job... with NUS's Graduate Diploma in Software Engineering. The diploma was a full-time programme... it's since been discontinued... and I finished top of the cohort. The master's came later... part-time, alongside Millennium.
+Right... I joined Visa through a traineeship programme... that combined the job with NUS's Graduate Diploma. It was full-time... and it's since been discontinued.
+
+> Held back: top of the cohort; the master's came later, part-time, alongside Millennium.
 
 Q: The replay rig. What did it catch?
 K: replay rig, what did it catch, five bugs, thundering herd, favourite project
-So... five delivery and failover bugs... in its first six months as a Jenkins gate. Like, after a Solace failover... every client retried on the same fixed interval... so a thundering herd... and backoff with jitter fixed it. Another was a Kafka consumer... exceeding its max poll interval in bursts... and rebalancing over and over.
+Five delivery and failover bugs... in its first six months as a Jenkins gate. Like a thundering herd after a Solace failover... fixed with jitter.
+
+> Held back: a Kafka consumer exceeding its max poll interval in bursts and rebalancing over and over.
 
 Q: Kafka at Millennium: upstream or downstream for you, and who is the main consumer?
 K: kafka, upstream, downstream, primary consumer, main consumer
-Mostly downstream. The feed handlers... which another team owns... publish to Solace for the live path... and to Kafka as the durable record. So the main Kafka consumer... is capture into kdb for history... then the replay rig... and gap backfill for the live consumers. My part was the consumer side.
+Mostly downstream. Feed handlers publish to Solace for the live path... and to Kafka as the durable record. The main consumer is capture into kdb.
+
+> Held back: another team owns the feed handlers; then the replay rig and gap backfill; your part was the consumer side.
 
 Q: The minus sixty percent on regression time?
 K: sixty percent, regression time, validation framework, regression cycles, 60%
-That's our end-to-end validation framework. A simulated clock with fixed seeds... removed the flaky sleeps... intraday state snapshots... replaced replays from the open... and pytest-xdist ran scenarios in parallel. That cut the full suite... about sixty percent. And separately... change-based test selection... gives PRs feedback in under an hour... the full suite still runs nightly.
+That's our end-to-end validation framework. A simulated clock, state snapshots... and scenarios run in parallel. That cut the full suite about sixty percent.
+
+> Held back: change-based test selection gives PRs feedback in under an hour; the full suite still runs nightly.
 
 Q: Tell me about the kdb+ checks.
 K: kdb checks, kdb+ checks, post-trade checks, post trade, data validation layer
-I own our team's intraday post-trade checks... trade capture against broker drop copies... and the firm's official trade feed... as-of price checks against the prevailing quote... position reconciliation... and compliance pre-checks. Compliance owns the rules... Middle Office the official reconciliation... mine are the early warning. Capture breaks now surface... within about five minutes... instead of the next morning.
+I own our intraday post-trade checks... trade capture against drop copies, prices, positions. Breaks surface in about five minutes... not the next morning.
+
+> Held back: Compliance owns the rules, Middle Office the official reconciliation; yours are the early warning.
 
 ## Round 3 · Production debugging, Linux and Bash
 Q: You're paged: an overnight research job failed. Walk me through it.
@@ -711,7 +735,7 @@ A lock so runs can't overlap... flock, typically. And atomic writes... temp file
 
 Q: After a library upgrade, results changed slightly. Has that happened to you?
 K: library upgrade, results changed slightly, after an upgrade, compiler upgrade
-Yeah... before it reached CI, luckily. Infrastructure prepared a base image... with a newer compiler. PnL stayed inside tolerance... but a few golden scenarios... failed the exact order-count check. A last-bit change in a signal... flipped a borderline threshold... the new build was contracting a multiply-add into FMA. So we pinned it... contraction off, no fast-math... rather than loosen the test.
+Yeah... a new compiler in the base image. A few golden scenarios failed on order counts... FMA contraction, it turned out. So we pinned it.
 
 Q: What's the most dangerous failure?
 K: most dangerous failure, dangerous failure, silent failure
@@ -725,11 +749,13 @@ The NIC writes it to a ring... raises an interrupt... the kernel stack fills the
 
 Q: Give me a Bash script you rely on.
 K: bash script, script you rely on, host-profile, host profile check
-So... the host-profile check... that runs before our order path starts. It reads the CPU governor... the C-state limit... isolated cores and IRQ affinities... from sys and proc... compares them with the expected profile... and exits non-zero on a mismatch. It exists because... a host image once dropped our tuning.
+The host-profile check... before our order path starts, it compares the CPU and IRQ settings with the expected profile... and fails on a mismatch.
 
 Q: That check only runs at startup. What if a host drifts after that?
 K: drifts, drift, only runs at startup, morning audit
-Yeah, that was the next gap. So the same check now also runs... as a morning audit... across our execution hosts... before the first open... and posts a readiness table... to the rota channel. So a drifted host is found early. Infrastructure still owns the images... and the settings... I just own the check.
+Yeah, that was the next gap. So the same check also runs as a morning audit... across our execution hosts, before the first open.
+
+> Held back: it posts a readiness table to the rota channel; infrastructure owns the images and settings, you own the check.
 
 Q: Write a wrapper that runs a job once at a time, retries transient failures and logs everything.
 K: wrapper, once at a time, retries transient, run_job, flock
@@ -1152,7 +1178,9 @@ A versioned artifact... replay against recorded data... then a canary. And behin
 
 Q: Have you rolled something back under pressure?
 K: rolled back, rollback under pressure, rolled something back
-Yeah... my own change. Async logging on the order path. At its first live open... the log queue filled... because production logs went to slower storage... than my replay host... so the hot thread waited on the logger. P ninety-nine rose... for well under a minute... until I flipped the config switch back. No order was wrong... some went out late. Lesson is... replay proves the code... not the environment.
+Yeah... my own change, async logging on the order path. At its first live open, P ninety-nine rose... so I flipped the switch back.
+
+> Held back: production logs went to slower storage than the replay host, so the queue filled; well under a minute; no wrong orders, some late. Replay proves the code, not the environment.
 
 Q: And rolling out a new ML model?
 K: new ml model, model rollout, shadow
@@ -1182,7 +1210,7 @@ A morning canary... a job writes a few known-bad records... and each one has to 
 
 Q: Quarantined flaky tests usually become a graveyard. How did you stop that?
 K: flaky tests, quarantine, graveyard
-So automation and an expiry. A post-build step... spots fail-then-pass on the same commit... groups failures by stack trace... and opens one ticket for the code owner... with the seed and the rerun command. Quarantined tests still run... they just don't block. And after about two weeks... an unfixed one goes to the team lead... fix it or delete it.
+Automation and an expiry. A post-build step spots fail-then-pass... and opens a ticket for the owner. After about two weeks... fix it or delete it.
 
 Q: Design an event-driven backtester for a strategy.
 K: backtester, backtest, event-driven
@@ -1303,7 +1331,9 @@ Only the producer writes tail... so my own index needs no synchronisation. The a
 
 Q: What have you actually done below the socket API?
 K: below the socket api, kernel bypass, home lab, ef_vi, dpdk
-Not in production, honestly... ours stops at kernel TCP. At home... I cabled two old desktops... with Intel i two-ten NICs... and built a UDP ping-pong benchmark... using NIC hardware timestamps... to split wire time... from the kernel receive wake-up. The biggest win was... turning off the driver's interrupt moderation... not busy polling. Next is DPDK... on the same cards.
+Not in production, honestly... ours stops at kernel TCP. At home I built a UDP ping-pong benchmark... two old desktops, with NIC hardware timestamps.
+
+> Held back: Intel i210 cards; the biggest win was turning off interrupt moderation, not busy polling; DPDK is next.
 
 ## Round 7 · Data, numerics and quantitative reasoning
 Q: Five-minute VWAP per symbol in q?
@@ -1441,53 +1471,63 @@ A cancel-fill race... the fill crossed my cancel in flight. So the position incl
 ## Round 9 · Final round: team lead and researcher
 Q: Something breaks during trading hours and you're the only one awake. What do you do?
 K: only one awake, breaks during trading hours, something breaks
-So... protect trading first. If a system's output is in doubt... say so... and get it pulled or paused... never let a default value through. Then diagnose from evidence... act... and keep a running log... of what I did and when. Decisions that aren't mine... I escalate with the diagnosis attached... and I write it up the same day.
+Protect trading first... if an output is in doubt, get it pulled or paused. Then diagnose, keep a log... and escalate what isn't mine.
 
 Q: The posting says reliable availability during trading hours. How do you feel about that?
 K: availability, reliable availability, trading hours
-Fine, honestly... I'm on an Asia-hours rota now. I'd want to understand... how the team splits support across time zones... and how handover works... so being available is predictable... rather than always-on.
+Fine, honestly... I'm on an Asia-hours rota now. I'd just want to understand how support is split across time zones.
 
 Q: Tell me about a disagreement.
 K: disagreement, disagree, conflict
-So our kdb checks... raised dozens of alerts a day... and the desk had started ignoring them. My instinct was to keep everything firing. The senior trader said... an ignored alert protects nobody... and the data agreed... most weren't worth a look. So together... we set tolerances per instrument... from tick size and spread... deduplicated repeats... and paged only on critical breaks. Now it's a handful a day... mostly real.
+Our checks fired dozens of alerts a day... and I wanted to keep them all. The senior trader said ignored alerts protect nobody... and the data agreed.
+
+> Held back: tolerances per instrument from tick size and spread, deduplication, paging only on critical breaks; now a handful a day, mostly real.
 
 Q: And a disagreement with a researcher?
 K: with a researcher, researcher disagreement, golden files
-A researcher wanted golden files... to match PnL exactly. I argued exact float matches... would fail on harmless compiler or library changes. We settled on... exact matching for IDs and counts... and documented tolerances for prices and PnL... that the researcher chose and signed off.
+A researcher wanted golden files to match PnL exactly. I argued that would fail on harmless compiler changes... we settled on documented tolerances.
 
 Q: Tell me about a time someone wanted to ship fast and you thought it was risky.
 K: ship fast, thought it was risky, pushed back, push back
-Before the replay rig was a Jenkins gate... a messaging-client change was due... before a busy session... tested only on low-rate synthetic feeds. Rather than block it on opinion... I asked for one forced-failover run. The change itself was fine... but the run exposed a thundering herd... in reconnect defaults that were already live. So we added backoff with jitter... and shipped slightly late.
+A messaging change was due before a busy session... tested only on synthetic feeds. I asked for one forced-failover run... it found a thundering herd.
+
+> Held back: the change itself was fine; the herd was in reconnect defaults already live; backoff with jitter, shipped slightly late.
 
 Q: Tell me about an incident you caused.
 K: incident you caused, production incident, mistake, went wrong in production
-Yeah... the async logging rollout on the order path. The queue's overflow policy... was wait for space... and production logs went to a slower shared volume... than my replay host. So at the first live open... the hot thread waited on the logger... for well under a minute... until I flipped the switch back. Now logging never blocks the hot path... and before a rollout... I list every difference... between test and production.
+The async logging rollout on the order path. At the first live open, the hot thread waited on the logger... until I flipped the switch back.
+
+> Held back: the overflow policy was wait-for-space and production logs sat on a slower shared volume. Now logging never blocks the hot path, and you list every test-versus-production difference before a rollout.
 
 Q: The Claude Code skills. What is a skill, and isn't AI-written code risky in a trading firm?
 K: claude code skills, what is a skill, ai-written code, ai tools, harness
-A skill is a versioned folder... of instructions, templates and examples... that Claude loads when it's relevant. I codified our test conventions... the simulated clock, fixed seeds, float tolerances. And AI-assisted changes... go through the same code-owner review... CI and benchmark gates as any code... hot-path C++ needs a performance reviewer. First-pass approval went... from about thirty percent to seventy.
+A skill is a versioned folder of instructions Claude loads when relevant... I codified our test conventions. AI-assisted code passes the same review gates.
+
+> Held back: first-pass approval went from about thirty percent to seventy; hot-path C++ needs a performance reviewer.
 
 Q: What's your biggest weakness?
 K: weakness, biggest weakness
-I think... I can over-invest in measurement and tooling... before the first fix. On big problems it pays off... on small ones it's slow. So now I timebox... agree the metric... take a quick profile... and only build tooling... if the first fix doesn't hold.
+I can over-invest in measurement and tooling... before the first fix. So now I timebox... and only build tooling if the first fix doesn't hold.
 
 Q: What gaps would you need to close for this seat?
 K: gaps, need to close, what gaps, missing skills
-Honestly... three. I haven't optimised GPU jobs in production... I know the method, not the scars. Terraform and Ansible... I know the concepts but haven't owned them. And my performance work... stops at kernel TCP. I'd close them the way I learned q and C++... on real problems... with people reviewing everything.
+Honestly... three. GPU jobs in production... Terraform and Ansible... and anything below kernel TCP. I know the concepts, not the scars.
 
 Q: Where do you see yourself in three to five years?
 K: three to five years, 3-5 years, five years, years from now
-I'd like to be the person... the team trusts with the whole path... from research to live... someone researchers call first... when a job or a result looks wrong. And over time... less firefighting, more performance work... on the Python, the C++ underneath... and maybe the GPU side. Eventually a tech-lead kind of role... if it keeps me close to the code.
+I'd like to be the person the team trusts with the whole path... research to live. And over time, less firefighting, more performance work.
 
 Q: Notice period and non-compete?
 K: notice period, non-compete, non compete, start date
-I have a notice period with Millennium... followed by a non-compete... so my earliest start depends on those terms... unless they release me sooner. I'd resign as soon as I've signed... and I'm happy to share the restriction clauses... at offer stage.
+I have a notice period with Millennium... then a non-compete. So my start depends on those terms... happy to share the clauses at offer stage.
 
 > Salary, if asked: "I'd like to understand the level and scope first." No numbers.
 
 Q: What questions do you have for us?
 K: questions do you have, questions for us, any questions
-So a few, if that's okay... What does the monitoring stack look like today... and what share of the week... is firefighting versus development? How is support split across time zones... and how does handover work? And for the researcher... what breaks most often... between research and risk-on... and what would you want this seat to fix first?
+A couple, if that's okay... How much of the week is firefighting versus development? And what would you want this seat to fix first?
+
+> More if there is time: the monitoring stack today; how support and handover are split across time zones; what breaks most between research and risk-on.
 </script>
 
   <script>
