@@ -1,0 +1,2065 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="theme-color" content="#FAF9F5" />
+  <!-- Lock-down: this page makes no network requests at all. Every question and answer is inside this file. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; form-action 'none'; base-uri 'none'" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <title>Test · Interview HUD</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #FAF9F5;
+      --surface: #F0EEE6;
+      --surface-2: #E8E5DA;
+      --border: #D9D5C7;
+      --text: #1F1E1D;
+      --muted: #6F6D66;
+      --accent: #C96442;
+      --ok: #2F7D5B;
+      --warn: #A8690F;
+      --err: #BF3B33;
+      --code-bg: #FFFFFF;
+      --say: 17.5px;
+      --code: 12.5px;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+    body.ts-l { --say: 19.5px; --code: 13px; }
+    body.ts-xl { --say: 22px; --code: 13.5px; }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 15px;
+      line-height: 1.5;
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+      overscroll-behavior: none;
+    }
+    button { font-family: inherit; touch-action: manipulation; }
+
+    .app {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      max-width: 1180px;
+      margin: 0 auto;
+    }
+
+    /* ---------- 1. Top bar ---------- */
+    .topbar {
+      min-height: calc(48px + env(safe-area-inset-top));
+      padding: env(safe-area-inset-top) max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left));
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(250, 249, 245, 0.97);
+      border-bottom: 1px solid var(--border);
+      z-index: 20;
+    }
+    .metric-wrap { display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); flex-shrink: 0; }
+    .dot.thinking { background: var(--warn); animation: pulse 1s infinite; }
+    .dot.streaming { background: var(--accent); animation: pulse 0.8s infinite; }
+    .dot.error { background: var(--err); }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+    .metric-text {
+      font-family: var(--mono); font-size: 11.5px; color: var(--muted);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+    }
+    .metric-text strong { color: var(--text); font-weight: 600; }
+    .cache-pill {
+      font-family: var(--mono); font-size: 10.5px; font-weight: 600;
+      padding: 3px 7px; border-radius: 999px; white-space: nowrap; flex-shrink: 0;
+      border: 1px solid var(--border); color: var(--muted);
+    }
+    .cache-pill.hit { color: var(--ok); border-color: rgba(47, 125, 91, 0.5); background: rgba(47, 125, 91, 0.1); }
+    .cache-pill.write { color: var(--warn); border-color: rgba(168, 105, 15, 0.5); background: rgba(168, 105, 15, 0.1); }
+    .top-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+    .btn-top {
+      min-height: 38px; padding: 0 10px; border-radius: 9px;
+      border: 1px solid var(--border); background: var(--surface); color: var(--text);
+      font-size: 12.5px; font-weight: 500; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap;
+    }
+    .btn-top:active { background: var(--surface-2); transform: scale(0.97); }
+    .btn-top.icon { width: 38px; padding: 0; font-size: 15px; }
+    .btn-top.danger { border-color: rgba(191, 59, 51, 0.5); color: #9B2C2C; }
+    .btn-top .badge {
+      font-family: var(--mono); font-size: 10px; font-weight: 700; color: #FFFFFF;
+      background: var(--warn); border-radius: 999px; padding: 0 5px; line-height: 15px;
+    }
+    .wide-only { display: none; }
+
+    /* ---------- 2. Stream ---------- */
+    .stream {
+      flex: 1; min-height: 0; position: relative;
+      overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain;
+      padding: 12px max(12px, env(safe-area-inset-right)) 18px max(12px, env(safe-area-inset-left));
+      display: flex; flex-direction: column; gap: 18px;
+    }
+    .empty-hint { margin: auto 0; text-align: center; color: var(--muted); font-size: 13.5px; padding: 20px 12px; }
+    .empty-hint code {
+      font-family: var(--mono); font-size: 12px; color: var(--accent);
+      background: var(--surface); padding: 2px 6px; border-radius: 5px;
+    }
+    .empty-hint .btn-primary { margin-top: 14px; padding: 0 18px; }
+
+    .turn { display: flex; flex-direction: column; gap: 10px; flex-shrink: 0; }
+    .turn:not(:last-child) { opacity: 0.58; }
+    .turn:not(:last-child):active { opacity: 1; }
+    .user-pill {
+      align-self: flex-end; max-width: 92%;
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 14px 14px 4px 14px; padding: 7px 12px;
+      font-size: 13.5px; color: #3D3C38; white-space: pre-wrap; word-break: break-word;
+    }
+    .user-pill .src {
+      font-family: var(--mono); font-size: 10px; color: var(--accent);
+      text-transform: uppercase; letter-spacing: 0.05em; margin-right: 6px;
+    }
+
+    /* Spoken script: large, calm, pause markers dimmed so cadence is visible */
+    .assistant-body { word-break: break-word; }
+    .say, .saychunk { font-size: var(--say); line-height: 1.62; color: var(--text); letter-spacing: 0.005em; }
+    .say p, .saychunk p { margin: 0 0 0.6em; }
+    .say p:last-child, .saychunk p:last-child { margin-bottom: 0; }
+    .pz { color: var(--accent); opacity: 0.55; letter-spacing: 0.08em; padding: 0 0.12em; }
+    .cue {
+      font-size: 12.5px; font-style: italic; color: var(--warn);
+      border-left: 2px solid var(--warn); padding-left: 8px; margin: 2px 0 0.6em;
+    }
+    .assistant-body ul, .assistant-body ol { margin: 4px 0 10px 20px; }
+    .assistant-body strong { color: #000; font-weight: 600; }
+    .assistant-body h4 {
+      font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent); margin: 10px 0 4px;
+    }
+    .assistant-body code.inline {
+      font-family: var(--mono); font-size: 0.82em; background: var(--surface-2); color: #9C3D1F;
+      padding: 1px 5px; border-radius: 4px;
+    }
+
+    /* Phone: approach → code → wrap-up in reading order. Wide: spoken left, code right. */
+    .split { display: flex; flex-direction: column; gap: 10px; }
+    .codewrap { min-width: 0; }
+    /* Code from earlier turns steps aside; tap its bar to bring it back */
+    .code-card.gone .code-scroll, .code-card.gone .code-btns { display: none; }
+    .code-card.gone .code-head { cursor: pointer; border-bottom: none; min-height: 36px; }
+    .code-card.gone .code-meta::after { content: ' · hidden · tap to show'; }
+    .code-card.pending { border-style: dashed; }
+
+    .thinking-line { font-family: var(--mono); font-size: 12px; color: var(--warn); }
+    .note-box, .err-box { border-radius: 10px; padding: 10px 12px; font-size: 13px; }
+    .note-box { border: 1px solid var(--border); background: var(--surface); color: var(--muted); }
+    .err-box { border: 1px solid rgba(191, 59, 51, 0.45); background: rgba(191, 59, 51, 0.1); color: #9B2C2C; }
+    .err-box code { font-family: var(--mono); font-size: 12px; display: block; margin-top: 4px; color: #9B2C2C; }
+
+    /* ---------- Code card ---------- */
+    .code-card { border-radius: 10px; border: 1px solid var(--border); background: var(--code-bg); overflow: hidden; min-width: 0; }
+    .code-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 4px 6px 4px 10px; background: var(--surface); border-bottom: 1px solid var(--border);
+      font-family: var(--mono); font-size: 11px; color: var(--muted);
+    }
+    .code-meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .code-meta .upd { color: var(--ok); font-weight: 600; }
+    .code-btns { display: flex; gap: 5px; flex-shrink: 0; }
+    .code-btn {
+      min-height: 36px; min-width: 52px; padding: 0 9px; border-radius: 7px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+      font-size: 11.5px; font-weight: 500; cursor: pointer;
+    }
+    .code-btn:active { transform: scale(0.96); }
+    .code-btn.on { border-color: var(--accent); color: var(--accent); }
+    .code-btn.copied { border-color: var(--ok); color: var(--ok); }
+    .code-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; padding: 6px 0; }
+    .code-table { border-collapse: separate; border-spacing: 0; width: 100%; font-family: var(--mono); font-size: var(--code); line-height: 1.5; }
+    .gutter {
+      position: sticky; left: 0; z-index: 1;
+      background: var(--code-bg); color: #A09D92; text-align: right;
+      padding: 0 8px 0 6px; border-right: 1px solid #E8E5DA;
+      user-select: none; -webkit-user-select: none; width: 1%; white-space: nowrap; vertical-align: top;
+    }
+    .gutter .mk { display: inline-block; width: 0.9em; text-align: center; font-weight: 700; margin-right: 2px; }
+    .cline { padding: 0 12px 0 10px; white-space: pre; color: #1F1E1D; vertical-align: top; }
+    .code-card.wrap .cline { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .tk-c { color: #2F7D5B; font-style: italic; }
+    .tk-k { color: #A8482B; font-weight: 500; }
+    .tk-s { color: #7A5C00; }
+    .tk-n { color: #20708F; }
+
+    /* Diff rows */
+    tr.add .cline, tr.mod .cline { background: rgba(47, 125, 91, 0.14); }
+    tr.add .gutter, tr.mod .gutter { background: #DDF1E6; color: var(--ok); box-shadow: inset 3px 0 0 #2F7D5B; }
+    tr.del .cline { background: rgba(191, 59, 51, 0.10); color: #A08A8A; text-decoration: line-through; text-decoration-color: rgba(191, 59, 51, 0.5); }
+    tr.del .gutter { background: #FBE9E7; color: var(--err); box-shadow: inset 3px 0 0 rgba(191, 59, 51, 0.6); }
+    tr.del .tk-c, tr.del .tk-k, tr.del .tk-s, tr.del .tk-n { color: inherit; }
+    tr.fold-div { display: none; cursor: pointer; }
+    tr.fold-div .cline { color: var(--muted); font-family: var(--sans); font-size: 12px; padding-top: 7px; padding-bottom: 7px; background: var(--surface); }
+    tr.fold-div .gutter { background: var(--surface); padding-top: 7px; }
+    .code-card.changes tr.fold { display: none; }
+    .code-card.changes tr.fold-div { display: table-row; }
+
+    /* ---------- 3. Composer ---------- */
+    .composer {
+      border-top: 1px solid var(--border); background: rgba(250, 249, 245, 0.97);
+      padding: 7px max(10px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+      display: flex; flex-direction: column; gap: 7px; z-index: 20;
+    }
+    .ctl-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .pills { display: inline-flex; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 2px; gap: 2px; flex-shrink: 0; }
+    .pill {
+      border: none; background: transparent; color: var(--muted);
+      font-size: 12px; font-weight: 500; min-height: 36px; padding: 0 9px; border-radius: 8px; cursor: pointer; white-space: nowrap;
+    }
+    .pill.active { background: rgba(201, 100, 66, 0.16); color: var(--accent); font-weight: 600; }
+    .pill.day.active { background: rgba(47, 125, 91, 0.16); color: var(--ok); }
+    .pill.day.newday.active { background: rgba(168, 105, 15, 0.16); color: var(--warn); }
+    .round-btn {
+      min-height: 40px; padding: 0 9px; border-radius: 10px; flex-shrink: 0;
+      border: 1px solid var(--border); background: var(--surface); color: var(--text);
+      font-family: var(--mono); font-size: 11.5px; font-weight: 600; cursor: pointer; white-space: nowrap;
+    }
+    .round-btn:active { background: var(--surface-2); }
+    .round-btn span { color: var(--accent); }
+    .spacer { flex: 1; min-width: 0; }
+    .ctx-badge { font-family: var(--mono); font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; display: none; }
+    .input-row { display: flex; align-items: flex-end; gap: 8px; min-width: 0; flex: 1; }
+    .prompt-input {
+      flex: 1; min-width: 0; min-height: 44px; max-height: 112px; resize: none;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px 12px; color: var(--text); font-family: var(--sans); font-size: 16px; line-height: 1.35; outline: none;
+    }
+    .prompt-input:focus { border-color: var(--accent); }
+    .prompt-input::placeholder { color: #A09D92; }
+    .send-btn {
+      height: 44px; min-width: 66px; padding: 0 14px; border: none; border-radius: 12px;
+      background: var(--accent); color: #FFFFFF; font-size: 14px; font-weight: 700; cursor: pointer; flex-shrink: 0;
+    }
+    .send-btn:active { transform: scale(0.97); }
+    .send-btn.stop { background: var(--err); color: #fff; }
+
+    /* ---------- Modals ---------- */
+    .modal-backdrop {
+      position: fixed; left: 0; right: 0; top: var(--vvt, 0px); height: var(--vvh, 100dvh);
+      background: rgba(31, 30, 29, 0.45);
+      display: none; align-items: flex-end; justify-content: center; z-index: 50;
+      padding: calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom));
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 600px; max-height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+      padding: 14px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .modal > * { flex-shrink: 0; }
+    .modal.big { max-width: 860px; }
+    .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; position: sticky; top: -14px; background: var(--surface); padding: 6px 0; margin: -6px 0; z-index: 2; }
+    .modal-title { font-size: 15px; font-weight: 700; }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field > label, .field-label { font-size: 12px; font-weight: 600; color: #3D3C38; }
+    .hint { font-size: 11.5px; color: var(--muted); line-height: 1.4; }
+    .hint.warn { color: var(--warn); }
+    .textarea, .text-input {
+      width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px; color: var(--text); font-family: var(--mono); font-size: 16px; outline: none;
+    }
+    .textarea { min-height: 240px; resize: vertical; line-height: 1.4; }
+    .textarea.sm { font-size: 16px; min-height: 200px; }
+    .textarea:focus, .text-input:focus { border-color: var(--accent); }
+    .text-input.sans { font-family: var(--sans); }
+    .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .seg.three { grid-template-columns: 1fr 1fr 1fr; }
+    .seg-btn {
+      min-height: 42px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--muted); font-size: 12.5px; font-weight: 600; cursor: pointer; text-align: center;
+    }
+    .seg-btn.active { border-color: var(--accent); background: rgba(201, 100, 66, 0.14); color: var(--accent); }
+    .radio-stack { display: flex; flex-direction: column; gap: 6px; }
+    .radio-opt {
+      display: flex; align-items: flex-start; gap: 8px; padding: 9px 10px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--bg); cursor: pointer;
+    }
+    .radio-opt input { margin-top: 3px; accent-color: var(--accent); }
+    .radio-opt strong { display: block; font-size: 12.5px; color: var(--text); }
+    .radio-opt span { display: block; font-size: 11.5px; color: var(--muted); line-height: 1.35; }
+    .check-row { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); cursor: pointer; min-height: 36px; }
+    .check-row input { accent-color: var(--accent); width: 18px; height: 18px; flex-shrink: 0; }
+    .btn-primary {
+      min-height: 44px; border: none; border-radius: 10px; background: var(--accent); color: #FFFFFF;
+      font-size: 14px; font-weight: 700; cursor: pointer; padding: 0 14px;
+    }
+    .btn-primary:active { transform: scale(0.98); }
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .btn-row .btn-top { min-height: 42px; }
+    .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .stat { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; }
+    .stat b { display: block; font-family: var(--mono); font-size: 15px; color: var(--text); font-weight: 600; }
+    .stat span { font-size: 11px; color: var(--muted); }
+
+    /* Saved interviews */
+    .lib-top { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .lib-label { flex: 1 1 110px; min-width: 0; min-height: 42px; padding: 8px 10px; }
+    .lib-date { flex: 0 0 146px; min-height: 42px; padding: 8px 6px; }
+    .lib-on { display: flex; align-items: center; gap: 6px; min-height: 42px; padding: 0 4px; font-family: var(--mono); font-size: 12px; color: var(--accent); cursor: pointer; flex-shrink: 0; }
+    .lib-on input { width: 20px; height: 20px; accent-color: var(--ok); }
+    .lib-item { border: 1px solid var(--border); border-radius: 12px; background: var(--bg); padding: 8px; display: flex; flex-direction: column; gap: 6px; margin-bottom: 6px; }
+    .lib-item.off { opacity: 0.55; }
+    .lib-item .text-input { background: var(--surface); }
+    .lib-item details { font-size: 12px; color: var(--muted); }
+    .lib-item summary { min-height: 34px; display: flex; align-items: center; cursor: pointer; padding: 0 4px; }
+    .lib-item details .textarea { min-height: 170px; margin-top: 4px; background: var(--surface); }
+    .lib-btns { display: grid; grid-template-columns: 52px 52px 1fr 1fr; gap: 6px; }
+    .lib-btns .btn-top { min-height: 40px; }
+    .lib-btns .btn-top:disabled { opacity: 0.3; }
+    .lib-empty { font-size: 12.5px; color: var(--muted); padding: 10px; border: 1px dashed var(--border); border-radius: 12px; }
+
+    /* Speed test */
+    .speed-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .speed-table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 11.5px; }
+    .speed-table th, .speed-table td { text-align: right; padding: 6px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    .speed-table th { color: var(--muted); font-weight: 600; }
+    .speed-table th:first-child, .speed-table td:first-child {
+      text-align: left; white-space: normal; font-family: var(--sans); font-size: 12.5px; min-width: 128px;
+    }
+    .speed-table tr.ph td { color: var(--accent); font-family: var(--sans); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; text-align: left; }
+    .speed-table td.hit { color: var(--ok); }
+    .speed-table td.write { color: var(--warn); }
+    .speed-table td.bad { color: var(--err); white-space: normal; text-align: left; }
+    #speedSummary { color: var(--text); line-height: 1.55; }
+    #speedSummary b { font-family: var(--mono); font-weight: 600; }
+
+    /* Bank */
+    .bank-cat { font-size: 11.5px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.05em; margin: 6px 0 2px; }
+    .bank-grid { display: grid; grid-template-columns: 1fr; gap: 6px; }
+    .bank-q {
+      min-height: 44px; text-align: left; padding: 8px 12px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 13.5px; line-height: 1.35; cursor: pointer;
+    }
+    .bank-q:active { background: var(--surface-2); border-color: var(--accent); }
+    .bank-q small { display: block; font-family: var(--mono); font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+    /* ---------- Wide: Oppo Find N5 unfolded, tablets, phone landscape ---------- */
+    @media (min-width: 640px) {
+      :root { --say: 19px; }
+      body.ts-l { --say: 21px; }
+      body.ts-xl { --say: 23.5px; }
+      .wide-only { display: inline-flex; }
+      .stream { padding-top: 14px; gap: 22px; }
+      .user-pill { align-self: flex-start; border-radius: 4px 14px 14px 14px; max-width: 100%; }
+      .say { max-width: 46em; }
+      :root { --code: 13.5px; }
+      .composer { flex-direction: row; align-items: flex-end; gap: 8px; }
+      .ctl-row { flex-shrink: 0; height: 44px; }
+      .spacer { display: none; }
+      .modal-backdrop { align-items: center; }
+      .bank-grid { grid-template-columns: 1fr 1fr; }
+      .stat-grid { grid-template-columns: repeat(4, 1fr); }
+      .btn-row { grid-template-columns: repeat(4, 1fr); }
+    }
+    @media (min-width: 900px) {
+      .ctx-badge { display: block; }
+    }
+    /* Short viewports (keyboard up on a foldable, phone landscape): tighten chrome */
+    @media (max-height: 460px) {
+      .topbar { min-height: calc(40px + env(safe-area-inset-top)); }
+      .btn-top { min-height: 34px; }
+      .stream { padding-top: 8px; padding-bottom: 8px; }
+    }
+    /* iPhone portrait: keep the top bar inside 430–440px */
+    @media (max-width: 480px) {
+      .btn-top { padding: 0 9px; }
+      .pill { padding: 0 8px; }
+    }
+    @media (max-width: 374px) {
+      .cache-pill { display: none; }
+    }
+    /* ---------- Test additions (same tokens as the HUD) ---------- */
+    .bank-q.cur { border-color: var(--accent); background: rgba(201, 100, 66, 0.10); }
+    .bank-q .num { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-right: 6px; }
+    .bank-q.done .num { color: var(--ok); }
+    .wait-line { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+    .user-pill.asking::after { content: '▍'; color: var(--accent); animation: pulse 0.8s infinite; margin-left: 1px; }
+    .round-btn:disabled { opacity: 0.35; }
+    .send-btn.skip { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    .end-box { border: 1px solid var(--border); background: var(--surface); border-radius: 10px; padding: 12px; font-size: 13.5px; color: var(--muted); }
+    .end-box strong { color: var(--text); }
+  </style>
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="topbar">
+      <div class="metric-wrap">
+        <span id="statusDot" class="dot"></span>
+        <span id="metricText" class="metric-text">Ready</span>
+        <span id="cachePill" class="cache-pill">Q —</span>
+      </div>
+      <div class="top-actions">
+        <button class="btn-top" onclick="openModal('bankModal')">Questions</button>
+        <button class="btn-top wide-only" onclick="restart()">Restart</button>
+        <button class="btn-top" onclick="clearChat()">Clear</button>
+        <button class="btn-top icon" onclick="openModal('settingsModal')" aria-label="Settings">⚙</button>
+      </div>
+    </header>
+
+    <main id="stream" class="stream"></main>
+
+    <footer class="composer">
+      <div class="ctl-row">
+        <div class="pills" role="group" aria-label="Answer delay">
+          <button id="pill-fast" class="pill active" onclick="setSpeed('fast')">Fast</button>
+          <button id="pill-std" class="pill" onclick="setSpeed('std')">Standard</button>
+          <button id="pill-off" class="pill" onclick="setSpeed('off')">Instant</button>
+        </div>
+        <span class="spacer"></span>
+        <button id="prevBtn" class="round-btn" onclick="step(-1)" aria-label="Previous question">◀ Prev</button>
+        <button id="roundBtn" class="round-btn" onclick="openModal('bankModal')" aria-label="Pick a question">R2 <span>0/0</span></button>
+        <span id="ctxBadge" class="ctx-badge"></span>
+      </div>
+      <div class="input-row">
+        <textarea id="promptInput" class="prompt-input" rows="1" placeholder="Press Next to start…" enterkeyhint="send"
+          autocapitalize="sentences" autocomplete="off" oninput="autoGrow(this)" onkeydown="onInputKey(event)"></textarea>
+        <button id="sendBtn" class="send-btn" onclick="onNext()">Next</button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Question list -->
+  <div id="bankModal" class="modal-backdrop" onclick="backdropClose(event, 'bankModal')">
+    <div class="modal big">
+      <div class="modal-head">
+        <span class="modal-title">Questions</span>
+        <button class="btn-top" onclick="closeModal('bankModal')">Close</button>
+      </div>
+      <input id="bankSearch" class="text-input sans" type="search" placeholder="Filter questions…" oninput="renderBank()" autocomplete="off" />
+      <div id="bankList"></div>
+      <span class="hint">Tap a question to switch to it. The sequence carries on from there when you press Next.</span>
+    </div>
+  </div>
+
+  <!-- Settings -->
+  <div id="settingsModal" class="modal-backdrop" onclick="backdropClose(event, 'settingsModal')">
+    <div class="modal">
+      <div class="modal-head">
+        <span class="modal-title">Settings</span>
+        <button class="btn-top" onclick="closeModal('settingsModal')">Done</button>
+      </div>
+
+      <div class="field">
+        <span class="field-label">Spoken text size</span>
+        <div class="seg three">
+          <button id="ts-m" class="seg-btn" onclick="setTextSize('m')">Standard</button>
+          <button id="ts-l" class="seg-btn" onclick="setTextSize('l')">Large</button>
+          <button id="ts-xl" class="seg-btn" onclick="setTextSize('xl')">Extra large</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="field-label">Answer delay</span>
+        <div class="seg three">
+          <button id="spd-fast" class="seg-btn" onclick="setSpeed('fast')">Fast</button>
+          <button id="spd-std" class="seg-btn" onclick="setSpeed('std')">Standard</button>
+          <button id="spd-off" class="seg-btn" onclick="setSpeed('off')">Instant</button>
+        </div>
+        <span class="hint">Fast copies what the live HUD measured: about 1.2 seconds to the first word, then the answer streams in, about 1.8 seconds in all for a spoken answer and longer for code. Standard is the slower speed tier. Instant shows the whole answer at once.</span>
+      </div>
+
+      <div class="field">
+        <span class="field-label">Display</span>
+        <label class="check-row">
+          <input id="typeQCheck" type="checkbox" onchange="setAnd('typeQ', this.checked)" />
+          <span>Type each question out, as if the interviewer is asking it</span>
+        </label>
+        <label class="check-row">
+          <input id="cueCheck" type="checkbox" onchange="setAnd('showCues', this.checked)" />
+          <span>Show the private cue notes under an answer</span>
+        </label>
+      </div>
+
+      <div class="field">
+        <span class="field-label">Progress</span>
+        <span id="progressHint" class="hint"></span>
+        <div class="btn-row">
+          <button class="btn-top" onclick="closeModal('settingsModal'); openModal('bankModal')">Pick a question</button>
+          <button class="btn-top danger" onclick="closeModal('settingsModal'); restart()">Restart from question 1</button>
+        </div>
+      </div>
+
+      <span class="hint">Keys: Space, Enter or → for Next · ← for the previous question · Q for the question list. Or type a few words of a question in the box and press Enter to switch to it.</span>
+    </div>
+  </div>
+
+<!-- ================= Pre-processed interview: questions and answers in the HUD voice =================
+     Built from the role-targeted prep doc (jump_trading_qd_only_mock_interview.md), checked against the master reference.
+     Format:  "## Round"  ·  "Q: question"  ·  "K: match keywords"  ·  answer body (spoken text, fenced code, "> cue" notes). -->
+<script type="text/plain" id="bankSrc">
+## Round 2 · Hiring manager: resume and production stories
+Q: Introduce yourself.
+K: introduce yourself, self intro, your background, about yourself, go through your resume
+Sure... so I'm Ellyssa. I've been three-plus years... at Millennium on automated trading... mostly the C++ order path, market-data testing... and our post-trade checks... and I'm on the production-support rota... in Asia hours. Before that, Visa... data pipelines and APIs. And a part-time master's at NUS. So the common thread, I guess... is performance and correctness in production.
+
+Q: Why this role? In Round 1 your answer sounded like low-latency core development.
+K: why this role, why jump, why us, core development, interested in jump
+Yeah, fair... so I said I'd like to go... further down the stack. In this seat, I read that as... following every problem to its real root... through Python, the C++ underneath... Linux and the hardware. And I've been on a production rota for years... I actually like it. And I guess... the more I stabilise... the more performance work I get.
+
+Q: You seem happy at Millennium. Why leave now?
+K: why leave, leaving millennium, why now, why are you leaving
+Honestly... I'm not running from anything... I like my team. The big pieces I set out to do... the order-path tuning, the replay rig, the checks... are delivered, and owned by the team now... so it's a natural point. And I'd rather move... while things are going well... and while I'm still learning fast.
+
+Q: What does your team do, and what do you own?
+K: your team, what do you own, front office, responsibilities, responsible
+So I'm on the Singapore team... of a global automated-trading group... supporting mid-frequency systematic strategies. I'm on the engineering side... the researchers own the signals. I worked on the C++ order path... with the backend team... built the market-data replay rig... and I own our kdb post-trade checks. And traders and operations... use my break views.
+
+Q: Tell me about your production-support experience.
+K: production support, on call, on-call, rota, support experience
+So at Millennium... I'm on the team's support rota... during Asia trading hours. Consumer gaps, the order path... and the post-trade checks page us. Feed problems go to the market-data team... and decisions go to the desk. And at Visa... I was on call for the ingestion pipeline... with freshness alerts firing... before a dashboard went stale.
+
+Q: Give me a recurring problem you solved at the system level.
+K: recurring problem, system level, systemic, host image, c-state
+So after a host image update... open latency rose on a couple of hosts. Replay showed no code difference... so I asked infrastructure to run turbostat... and cores were in deep C-states... the image had dropped our latency settings. They restored them... and I added a startup check... that compares the host against the expected profile... and refuses to start on a mismatch.
+
+Q: And an example of resolving something rather than escalating it.
+K: resolving, rather than escalating, drop copy, fix session reset, resolve
+So our drop-copy check flagged... missing fills from one broker. I traced it... to the broker's drop-copy session... which had stopped after a FIX session reset. I got it restarted... and the missing fills were backfilled... and reconciled the same afternoon. And it's a specific check now... so a silent session shows up... within minutes.
+
+Q: Biggest C++ project. Walk me through the plus fifty percent.
+K: biggest c++ project, fifty percent, latency tuning, latency optimization, throughput, 50%
+So... latency tuning on our C++ execution gateway. At the open... orders come in clumps... and the tail broke our budget. So first I built a replay harness... open-loop, timed from the scheduled send... so queueing shows up in P ninety-nine. Then perf and flame graphs... found four costs... a mutex-guarded queue, hot-path allocations... synchronous logging... and string-built FIX messages. After the fixes... sustained throughput rose about fifty percent... same P ninety-nine budget.
+
+Q: What exactly did you change?
+K: what exactly did you change, what did you change, spsc ring, object pool
+So four things, I think... an SPSC ring... in place of the mutex queue... pre-allocated pools and string views... instead of temporary strings and maps... binary log records... formatted on a background thread... and FIX templates with to-chars. The harness, the queue and the pooling were mine... the logging and FIX changes... I wrote with the component owners.
+
+Q: How did you prove you didn't change behaviour?
+K: prove, change behaviour, change behavior, deterministic replay, didn't change
+Deterministic replay, mainly. So with seeded order IDs... and timestamps normalised... the same input day had to produce... byte-identical outbound FIX. The ring also ran under ThreadSanitizer... and long stress runs. Then everything shipped... behind config switches... and we watched P ninety-nine... through several opens... before full rollout.
+
+Q: Why does a mid-frequency desk care about microseconds in its gateway?
+K: mid-frequency, care about microseconds, why microseconds, mid frequency
+Honestly... not for alpha. I couldn't show it in fills... broker and exchange latency is far larger. It was headroom, I think. Queueing in our own gateway... was the one delay we controlled... alerts fired at every open... and we couldn't add strategies... without making it worse.
+
+> If pressed for exact latency figures: "a budget of a few hundred microseconds" and "roughly tenfold at the open". No absolutes.
+
+Q: Your diploma dates overlap your Visa job. How did that work?
+K: diploma, overlap, dates overlap, traineeship, studied while working
+Right... so I joined Visa through a traineeship programme... that combined the job... with NUS's Graduate Diploma in Software Engineering. The diploma was a full-time programme... it's since been discontinued... and I finished top of the cohort. The master's came later... part-time, alongside Millennium.
+
+Q: The replay rig. What did it catch?
+K: replay rig, what did it catch, five bugs, thundering herd, favourite project
+So... five delivery and failover bugs... in its first six months as a Jenkins gate. Like, after a Solace failover... every client retried on the same fixed interval... so a thundering herd... and backoff with jitter fixed it. Another was a Kafka consumer... exceeding its max poll interval in bursts... and rebalancing over and over.
+
+Q: Kafka at Millennium: upstream or downstream for you, and who is the main consumer?
+K: kafka, upstream, downstream, primary consumer, main consumer
+Mostly downstream, I think. The feed handlers... which another team owns... publish to Solace for the live path... and to Kafka as the durable record. So the main Kafka consumer... is capture into kdb for history... then the replay rig... and gap backfill for the live consumers. My part was the consumer side.
+
+Q: The minus sixty percent on regression time?
+K: sixty percent, regression time, validation framework, regression cycles, 60%
+So that's our end-to-end validation framework. A simulated clock with fixed seeds... removed the flaky sleeps... intraday state snapshots... replaced replays from the open... and pytest-xdist ran scenarios in parallel. That cut the full suite... about sixty percent. And separately... change-based test selection... gives PRs feedback in under an hour... the full suite still runs nightly.
+
+Q: Tell me about the kdb+ checks.
+K: kdb checks, kdb+ checks, post-trade checks, post trade, data validation layer
+So I own our team's intraday post-trade checks... trade capture against broker drop copies... and the firm's official trade feed... as-of price checks against the prevailing quote... position reconciliation... and compliance pre-checks. Compliance owns the rules... Middle Office the official reconciliation... mine are the early warning. Capture breaks now surface... within about five minutes... instead of the next morning.
+
+## Round 3 · Production debugging, Linux and Bash
+Q: You're paged: an overnight research job failed. Walk me through it.
+K: paged, overnight research job, job failed, 2 a.m
+So first... impact and deadline. What depends on this output... and by when? Anything feeding trading before the open... is urgent. Then I read the actual error... back to the first real failure... not the last line. Reproduce it if I can... then fix it... or run a safe workaround... like rerunning on the last known-good version.
+
+Q: And after it's green?
+K: after it's green, after its green, once it's green, write-up
+So... tell the researchers what happened... and whether their outputs are affected. Then the root cause... why did it fail... and why didn't we catch it earlier? And then the systemic fix... a test, a data check, an alert or a guard... so it can't recur silently. On our rota... the write-up happens the same day.
+
+Q: When would you not fix it yourself?
+K: not fix it yourself, when would you not, escalate
+When the fix belongs to an owner... who has to make the call... like a broker, an exchange feed... or a researcher's model logic. Then I bring the diagnosis... the evidence, and a proposed fix... not just the error. So resolving, I think... doesn't mean acting outside my lane.
+
+Q: The job died with no Python traceback, exit code 137.
+K: exit code 137, 137, no traceback, oom killer
+So one three seven... is one twenty-eight plus nine... so SIGKILL... almost always the OOM killer. I'd confirm in dmesg... or the kernel journal... or the container's cgroup memory events. Then measure where the memory goes... like pandas object columns... or loading everything at once... and fix that... chunking, or better dtypes.
+
+Q: The disk is full, but du adds up to far less than df shows.
+K: disk is full, disk full, du, df shows
+Usually... deleted files still held open. Like a log that got removed... while a process still writes to it. So lsof plus L one lists them... then restart the process... or truncate it through proc. I'd also check inodes... small files can exhaust them with space left. Long term... log rotation, and a disk alert at eighty percent.
+
+Q: It works when I run it by hand but fails under cron.
+K: cron, by hand, fails under cron
+Environment, I think. Cron has a minimal PATH... a different home and working directory... no login shell... and often no virtualenv. So absolute paths... an explicit environment... wrap the job in a script... with set e, u, pipefail... and send output to a log. Or better... a systemd timer... which logs to the journal.
+
+Q: The job isn't failing, it's just stuck.
+K: stuck, just stuck, hung, hanging
+So... look before killing. For Python... py-spy dump shows every thread's stack... without stopping it. And strace on the PID... shows if it's blocked... on a read, a lock or a connect. A process in D state... usually means stuck IO... often a network filesystem. And the fix is usually... a missing timeout... plus a heartbeat alert.
+
+Q: Two runs overlapped and corrupted the output.
+K: overlapped, corrupted the output, two runs
+So... prevent the overlap with flock... on a lock file. Make writes atomic... write to a temp file on the same filesystem... then rename. Downstream readers wait... for a success marker. And make the job idempotent... so a rerun gives the same output... not appended twice. I learned that one at Visa... with replace-style upserts.
+
+Q: After a library upgrade, results changed slightly. Has that happened to you?
+K: library upgrade, results changed slightly, after an upgrade, compiler upgrade
+Yeah... before it reached CI, luckily. Infrastructure prepared a base image... with a newer compiler. PnL stayed inside tolerance... but a few golden scenarios... failed the exact order-count check. A last-bit change in a signal... flipped a borderline threshold... the new build was contracting a multiply-add into FMA. So we pinned it... contraction off, no fast-math... rather than loosen the test.
+
+Q: What's the most dangerous failure?
+K: most dangerous failure, dangerous failure, silent failure
+The silent one, I think. The job succeeds... but the output is wrong... like half the symbols missing... or yesterday's data. So every stage checks freshness... row counts against expectations... value ranges and control totals. My rule from market data is... a failure should travel downstream as unknown... never as a default value... someone trades on.
+
+Q: Walk me through a packet arriving, up to recv.
+K: packet arriving, packet, recv, receive path
+So the NIC DMAs it... into an RX ring... and raises an interrupt... or it's busy-polled. NAPI pulls it into an sk buff... the protocol stack processes it... into the socket buffer... and wakes the reader. Then recv copies it out. Kernel bypass... maps the rings into user space... and skips everything from the interrupt on. I haven't used that in production, though.
+
+Q: Give me a Bash script you rely on.
+K: bash script, script you rely on, host-profile, host profile check
+So... the host-profile check... that runs before our order path starts. It reads the CPU governor... the C-state limit... isolated cores and IRQ affinities... from sys and proc... compares them with the expected profile... and exits non-zero on a mismatch. It exists because... a host image once dropped our tuning.
+
+Q: That check only runs at startup. What if a host drifts after that?
+K: drifts, drift, only runs at startup, morning audit
+Yeah, that was the next gap. So the same check now also runs... as a morning audit... across our execution hosts... before the first open... and posts a readiness table... to the rota channel. So a drifted host is found early. Infrastructure still owns the images... and the settings... I just own the check.
+
+Q: Write a wrapper that runs a job once at a time, retries transient failures and logs everything.
+K: wrapper, once at a time, retries transient, run_job, flock
+Okay so... flock on a lock file... so only one copy runs. Then a retry loop... exponential backoff with jitter... and by convention, exit code two... means a permanent error... so no retry. Everything appended to one log.
+
+```bash
+#!/usr/bin/env bash
+# run_job.sh <name> <command...>
+set -euo pipefail
+name=$1; shift
+log="logs/${name}.log"
+mkdir -p logs
+
+exec 9>"/tmp/${name}.lock"
+if ! flock -n 9; then
+    echo "$(date -Is) ${name}: already running, skipping" >>"$log"
+    exit 0
+fi
+
+max_tries=4
+rc=0
+for ((try = 1; try <= max_tries; try++)); do
+    rc=0
+    "$@" >>"$log" 2>&1 || rc=$?
+    if (( rc == 0 )); then
+        echo "$(date -Is) ${name}: ok on try ${try}" >>"$log"
+        exit 0
+    fi
+    if (( rc == 2 )); then        # convention: 2 = permanent error, don't retry
+        break
+    fi
+    sleep $(( 2 ** try + RANDOM % 5 ))   # exponential backoff with jitter
+done
+echo "$(date -Is) ${name}: FAILED rc=${rc}" >>"$log"
+exit "$rc"
+```
+
+And the jitter... is the same lesson... as our Solace reconnect thundering herd... fixed intervals keep clients in lockstep.
+
+Q: Why capture the exit code with "|| rc=$?" rather than checking it on the next line?
+K: rc=$?, || rc, set -e, exit code on the next line
+So under set e... a failing command would exit the script... before I could read the exit code. Putting it on the left of the or... makes the failure handled... so the script carries on... and I get to decide... retry, or give up.
+
+Q: From the job log, which jobs failed today, and how often?
+K: which jobs failed, failed today, job log, one-liner, how often
+So grep today's date... then the failed status... pull out the job name... and count.
+
+```bash
+grep "^$(date +%F)" jobs.log | grep 'status=FAILED' \
+  | grep -o 'job=[^ ]*' | cut -d= -f2 | sort | uniq -c | sort -rn
+```
+
+That assumes regular key-value lines. If the format's messy... I'd switch to a short Python script... rather than a fragile one-liner.
+
+Q: Just after the open, p99.9 spikes every fifteen seconds and we're getting picked off. top says twenty percent CPU. First two minutes?
+K: p99.9, spikes, picked off, every 15 seconds, fifteen seconds, first two minutes
+So... stop the bleeding first. Tell the trader to pull or widen... and check off-box captures... is it this host, or the whole rack? If it's this host... fail over to the warm standby. And no gdb... or ad-hoc perf on the live box. And a clean fifteen-second period... points to a timer or a daemon... not market bursts.
+
+> Then: IRQs on isolated cores (proc interrupts), ftrace sched switch for kworker or khugepaged, SMIs last. Say you haven't chased an SMI in production.
+
+## Round 4 · Production Python and live coding
+Q: Write a Python class to get and set trading prices.
+K: class to get and set, trading prices, price class, getter setter
+Okay so... I'd validate on write... and keep the price in integer ticks... so float comparison never bites. A property for the getter... and the setter rejects... non-positive or off-grid prices.
+
+```python
+class Instrument:
+    def __init__(self, symbol: str, tick_size: float):
+        self.symbol = symbol
+        self.tick_size = tick_size
+        self._px_ticks: int | None = None        # price stored as whole ticks
+
+    @property
+    def price(self) -> float | None:
+        return None if self._px_ticks is None else self._px_ticks * self.tick_size
+
+    @price.setter
+    def price(self, value: float) -> None:
+        if value <= 0:
+            raise ValueError("price must be positive")
+        ticks = round(value / self.tick_size)
+        if abs(ticks * self.tick_size - value) > 1e-9 * max(1.0, abs(value)):
+            raise ValueError("price not on tick grid")
+        self._px_ticks = ticks
+```
+
+So reads convert back... ticks times tick size... and the grid check... uses a small relative tolerance.
+
+Q: Explain a Python decorator and write one.
+K: decorator, functools, wraps
+So it's just a function... that takes a function... and returns a wrapped one. The at sign is... just sugar... for f equals timed of f. Like for timing...
+
+```python
+import functools, time
+
+def timed(fn):
+    @functools.wraps(fn)                # keeps fn's name + docstring
+    def wrapper(*args, **kwargs):
+        t0 = time.perf_counter_ns()
+        try:
+            return fn(*args, **kwargs)
+        finally:                        # still logs if fn throws
+            print(f"{fn.__name__}: {(time.perf_counter_ns() - t0) / 1e3:.1f} us")
+    return wrapper
+```
+
+And wraps is... so it keeps the original name.
+
+Q: Now a unit test for the price setter.
+K: unit test, price setter, pytest
+So pytest... the happy path... then the bad values, parametrised... zero, negative, and off-grid. And no wall-clock or unseeded randomness... that's one of the conventions... I codified as Claude Code skills.
+
+```python
+import pytest
+
+def test_price_round_trip():
+    i = Instrument("ABC", 0.01)
+    i.price = 101.25
+    assert i.price == pytest.approx(101.25)
+
+@pytest.mark.parametrize("bad", [0, -1.0, 101.255])
+def test_price_rejects_bad_values(bad):
+    with pytest.raises(ValueError):
+        Instrument("ABC", 0.01).price = bad
+```
+
+So each bad value... has to raise... and the round trip uses approx... not float equality.
+
+Q: This loop computes a rolling z-score per symbol and it's slow. Fix it.
+K: rolling z-score, z-score, zscore, loop is slow, vectorise
+So... vectorise it. Sort by symbol and time... then a grouped rolling window... so the work runs in compiled code... not the Python loop.
+
+```python
+import pandas as pd
+
+def rolling_z(df: pd.DataFrame, window: int = 100) -> pd.Series:
+    df = df.sort_values(["sym", "ts"])
+    g = df.groupby("sym")["px"]
+    mean = g.transform(lambda s: s.rolling(window, min_periods=window).mean())
+    std = g.transform(lambda s: s.rolling(window, min_periods=window).std())
+    return (df["px"] - mean) / std.where(std > 0)     # flat window -> NaN, not inf
+```
+
+And min periods... means no score... until the window is full.
+
+Q: Join trades to the prevailing quote in pandas without lookahead.
+K: merge_asof, prevailing quote, without lookahead, join trades
+So merge as-of... on timestamp, by symbol... direction backward... with both frames sorted by time. Backward means the last quote... at or before the trade... never after. It's the same as aj in q. And I'd join on our receive timestamp... not the exchange's... to avoid lookahead.
+
+Q: What is the GIL, and how do you get around it?
+K: gil, global interpreter lock, free-threaded
+So it's CPython's global lock... only one thread runs bytecode at a time... so threads don't speed up CPU-bound Python. The usual fixes... multiprocessing... or move the hot loop into C++ with pybind11... and release the GIL there. That's what our batched order API does. Free-threaded builds exist now... but extension support is still uneven, I think.
+
+Q: Write a retry decorator for flaky network calls.
+K: retry decorator, flaky network, retry
+Okay so... a decorator factory... retry only on transient error types... exponential backoff with full jitter, capped... and re-raise on the last attempt.
+
+```python
+import functools
+import logging
+import random
+import time
+
+log = logging.getLogger(__name__)
+
+def retry(times=4, base=1.0, cap=30.0, retry_on=(ConnectionError, TimeoutError)):
+    def deco(fn):
+        @functools.wraps(fn)
+        def wrapper(*args, **kwargs):
+            for attempt in range(1, times + 1):
+                try:
+                    return fn(*args, **kwargs)
+                except retry_on as e:
+                    if attempt == times:
+                        raise                      # out of tries: fail loudly
+                    delay = random.uniform(0, min(cap, base * 2 ** attempt))   # full jitter
+                    log.warning("%s failed (%s), attempt %d/%d, retrying in %.1fs",
+                                fn.__name__, e, attempt, times, delay)
+                    time.sleep(delay)
+        return wrapper
+    return deco
+```
+
+So permanent errors pass straight through... and every retry is logged... with the attempt and the delay.
+
+Q: What should never be retried?
+K: never be retried, never retry, idempotent
+Permanent errors, I think... bad input, auth failures, a missing file... which is why the decorator only catches... the transient types. And never a non-idempotent action... like sending an order... unless it carries an idempotency key... the other side deduplicates on.
+
+Q: A Python job's memory grows all day.
+K: memory grows, memory leak, tracemalloc
+So... two tracemalloc snapshots... an hour apart... and compare them by line... that points at what's growing. Usual suspects... an unbounded cache... or lru cache on a method... a list accumulating results... or pandas copies kept alive. And for pandas... strings to categoricals... often cuts memory several-fold.
+
+Q: It's slow in production, and you can't restart it.
+K: slow in production, can't restart, py-spy, profile a live process
+So py-spy... top or record on the PID... it samples a live process safely... no restart, no code change. That's how I profiled our strategy layer. Offline I'd use cProfile... then line profiler on the hot function. Then fix the hot spot... vectorise, batch the calls... or move the inner loop into C++.
+
+Q: How do you keep job environments reproducible?
+K: environments reproducible, reproducible, lockfile, environment
+So one pinned lockfile per project... and a virtualenv or container per job. Builds are immutable images... tagged with the git SHA... so I can rerun exactly... what ran on a given night. And upgrades go through a branch... with golden-output tests first... never straight onto the shared environment.
+
+Q: Coding: a string of single digits and the operators + and *. Digits push onto a stack; an operator pops two values and pushes the result. Return the top, or -1 on any error.
+K: stack calculator, digits push, single digits, evalstack, operators
+Okay so... single pass with a stack. Digit, push it... operator, pop two... and check for underflow. I'd use sixty-four bit... with overflow checks. Unknown character... return minus one.
+
+```cpp
+#include <cstdint>
+#include <string_view>
+#include <vector>
+
+int64_t evalStack(std::string_view s) {
+    std::vector<int64_t> st;
+    st.reserve(s.size());
+    for (char ch : s) {
+        if (ch >= '0' && ch <= '9') {
+            st.push_back(ch - '0');
+        } else if (ch == '+' || ch == '*') {
+            if (st.size() < 2) return -1;          // underflow
+            int64_t b = st.back(); st.pop_back();
+            int64_t a = st.back(); st.pop_back();
+            int64_t r;
+            bool ovf = (ch == '+') ? __builtin_add_overflow(a, b, &r)
+                                   : __builtin_mul_overflow(a, b, &r);
+            if (ovf) return -1;                    // overflow
+            st.push_back(r);
+        } else {
+            return -1;                             // unknown token
+        }
+    }
+    return st.empty() ? -1 : st.back();
+}
+```
+
+So one two plus, four star, seven star... three, then twelve... then eighty-four. Time and space... O of n.
+
+Q: Coding: three passes: 1-day for $2, 7-day for $7, 30-day for $25. Given sorted travel days, return the minimum cost.
+K: ticket, travel days, 7-day, 30-day, pass, minimum cost
+Okay so... I think DP... dp of d is the min cost... up to day d. Not a travel day... just carry dp of d minus one. Travel day... min over the three passes... price plus dp before the pass.
+
+```cpp
+#include <algorithm>
+#include <vector>
+
+int minCost(const std::vector<int>& days) {
+    if (days.empty()) return 0;
+    int last = days.back();
+    std::vector<int> dp(last + 1, 0);          // dp[d] = min cost to cover everything up to day d
+    std::vector<bool> travel(last + 1, false);
+    for (int d : days) travel[d] = true;
+
+    for (int d = 1; d <= last; ++d) {
+        if (!travel[d]) {                      // not travelling, nothing new to pay for
+            dp[d] = dp[d - 1];
+            continue;
+        }
+        dp[d] = std::min({
+            dp[d - 1] + 2,                     // 1-day pass for today
+            dp[std::max(0, d - 7)] + 7,        // 7-day pass covering days d-6 to d
+            dp[std::max(0, d - 30)] + 25       // 30-day pass covering days d-29 to d
+        });
+    }
+    return dp[last];
+}
+```
+
+The example gives... seven for days one to five... plus two, two, two... thirteen. Time and space... O of D.
+
+Q: What changes if the days go up to ten to the nine?
+K: ten to the nine, 10^9, days go up to, huge days
+So walking empty calendar days... blows up time and memory. I'd iterate only over the travel days... and keep two queues... of live seven-day and thirty-day passes. The front of each queue... is the oldest pass still covering today... which is also the cheapest.
+
+```cpp
+#include <algorithm>
+#include <deque>
+#include <utility>
+#include <vector>
+
+int minCost(const std::vector<int>& days) {
+    std::deque<std::pair<int, int>> last7, last30;   // (purchase day, total cost if bought then)
+    int cost = 0;                                    // min cost covering all earlier travel days
+    for (int d : days) {
+        while (!last7.empty()  && last7.front().first  + 7  <= d) last7.pop_front();
+        while (!last30.empty() && last30.front().first + 30 <= d) last30.pop_front();
+        last7.emplace_back(d, cost + 7);
+        last30.emplace_back(d, cost + 25);
+        cost = std::min({cost + 2, last7.front().second, last30.front().second});
+    }
+    return cost;
+}
+```
+
+So O of N time... and the queues never hold... more than seven and thirty entries.
+
+Q: Coding: given positive integers, find the largest subset whose bitwise AND is greater than zero.
+K: bitwise and, largest subset, positive bitwise
+So an AND is non-zero... only if some bit is set... in every member. So for each bit... the best subset is just... every number with that bit set. Count per bit... take the max. No search over subsets.
+
+```cpp
+#include <algorithm>
+#include <vector>
+
+int largestPositiveAndSubset(const std::vector<int>& a) {
+    int best = 0;
+    for (int b = 0; b < 31; ++b) {            // inputs are positive, so bit 31 is never set
+        int cnt = 0;
+        for (int x : a) cnt += (x >> b) & 1;
+        best = std::max(best, cnt);
+    }
+    return best;
+}
+```
+
+Time is O of thirty-one n... space O of one. If values could be negative... I'd ask first... the sign bit changes it.
+
+Q: Coding: expand a serial and parallel task spec such as "A > (B | C) > D" into dependency edges.
+K: task spec, serial and parallel, expand a serial, workflow spec, dependency edges
+Okay so... it's a small grammar. The arrow is serial, and binds looser... the bar is parallel... brackets group. So recursive descent... each sub-expression returns its first and last tasks... and a serial join adds edges... from every last task on the left... to every first task on the right.
+
+```python
+def expand(spec: str):
+    """'>' = serial (binds looser), '|' = parallel, parentheses group. Returns DAG edges."""
+    spec = spec.replace(" ", "")
+    pos, edges = 0, set()
+
+    def peek():
+        return spec[pos] if pos < len(spec) else ""
+
+    def atom():
+        nonlocal pos
+        if peek() == "(":
+            pos += 1
+            heads, tails = serial()
+            if peek() != ")":
+                raise ValueError(f"expected ')' at {pos}")
+            pos += 1
+            return heads, tails
+        start = pos
+        while peek().isalnum():
+            pos += 1
+        if start == pos:
+            raise ValueError(f"expected task name at {pos}")
+        name = spec[start:pos]
+        return {name}, {name}
+
+    def parallel():
+        nonlocal pos
+        heads, tails = atom()
+        while peek() == "|":
+            pos += 1
+            h, t = atom()
+            heads, tails = heads | h, tails | t
+        return heads, tails
+
+    def serial():
+        nonlocal pos
+        heads, tails = parallel()
+        while peek() == ">":
+            pos += 1
+            h, t = parallel()
+            edges.update((a, b) for a in tails for b in h)   # every tail -> every next head
+            tails = t
+        return heads, tails
+
+    serial()
+    if pos != len(spec):
+        raise ValueError(f"unexpected '{peek()}' at {pos}")
+    return sorted(edges)
+```
+
+So the example gives... A to B, A to C... B to D, C to D. Then Kahn's algorithm... gives the execution stages.
+
+## Round 5 · Monitoring, pipelines and deployment
+Q: You inherit a few hundred research and trading jobs and a noisy monitor. Design what it should be.
+K: noisy monitor, few hundred jobs, monitoring system, design the monitoring
+So I'd start with an inventory... every job with its owner, schedule... upstream dependencies, output, deadline and runbook... kept as config in git. That gives the big-picture view. Then monitor four things per job... it ran, it succeeded... it finished on time... and its output is sane. And for the output... checks between stages... freshness, row counts, null rates... the same pattern as my kdb checks.
+
+> Let the interviewer steer from here.
+
+Q: What about the job that never starts?
+K: never starts, job that never, dead-man, absence
+Yeah, that's the classic gap... no run means no failure alert. So alert on the absence of success... a dead-man's switch. Like, output for date D... not present by time T. In Prometheus terms... time minus the last success timestamp... exceeds the SLA... or the metric is absent.
+
+Q: The monitor fires fifty alerts a day and people ignore it. Fix that.
+K: fifty alerts, 50 alerts, alert fatigue, people ignore
+So first... every alert must be actionable... and have a runbook... otherwise it's a report, not a page. Then group duplicates... and route by severity. At Millennium... agreed tolerances, deduplication and severity tiers... took our checks from dozens a day... to a handful, most of them real... and the desk started trusting them again.
+
+Q: And recurring failures?
+K: recurring failures, and recurring, root cause tag
+So tag each alert with its root cause... when it's resolved... and review the top recurring causes weekly. The goal is to delete classes of alerts... not get faster at clearing them. Like the host-profile check... that whole class of problem... now stops at startup... with a clear message.
+
+Q: How do you roll out a change to a job or service that affects live trading?
+K: roll out, rollout, change that affects live trading, deployment
+So... an immutable, versioned artifact... so what I tested is exactly what runs. Then replay against recorded data... with golden-output diffs. Then a canary... one strategy, one host, or shadow mode... with outputs compared. Then full rollout... outside the critical trading window. And it ships behind a config switch... so rollback is one step.
+
+Q: Have you rolled something back under pressure?
+K: rolled back, rollback under pressure, rolled something back
+Yeah... my own change. Async logging on the order path. At its first live open... the log queue filled... because production logs went to slower storage... than my replay host... so the hot thread waited on the logger. P ninety-nine rose... for well under a minute... until I flipped the config switch back. No order was wrong... some went out late. Lesson is... replay proves the code... not the environment.
+
+Q: And rolling out a new ML model?
+K: new ml model, model rollout, shadow
+So version the model... with its training data and code. Run it in shadow... next to the current one... compare predictions and downstream signals... then promote behind a switch. And keep the previous model loadable... for instant rollback. The researchers decide whether it's better... I make sure what's live... is exactly what they validated.
+
+Q: In Round 1 you described tiering PRs by risk. Turn that into a CI/CD design for our research team.
+K: tiering prs, ci/cd design, cicd, merge queue, research team
+So three tiers by path ownership, I think. Research and notebook code... fast lint and unit gates, then merge. Shared libraries and pipeline code... a merge queue that tests batched PRs together... plus golden-output tests. And code that touches live trading... a human owner's review and a replay gate. PRs run only the affected suites... the full suite runs nightly.
+
+> Tiers and merge-queue batching are reasoning, not lived experience: at Millennium every PR still gets a human code-owner approval. Say so if pressed.
+
+Q: And reproducibility of research results?
+K: reproducibility of research, reproducible results, why did yesterday
+So pin the environments... seed the randomness... and record the code SHA, environment... and data version with every output. And keep golden outputs... with explicit tolerances. Then the question... why did yesterday's result change... has an answer... a code, data or environment diff.
+
+Q: Terraform, Ansible?
+K: terraform, ansible, infrastructure as code, iac
+Honestly... I haven't owned either. I know the model... Terraform declares desired infrastructure... plan shows the diff, apply converges it... with state tracking drift. Ansible playbooks... are idempotent host configuration. My closest work... is the host-profile check... which verifies config rather than applying it... plus Docker images built by Jenkins.
+
+Q: The research pipeline fails a few nights a week, and someone reruns it by hand. What do you do?
+K: fails a few nights, reruns it by hand, pipeline fails, research pipeline
+So... stop the reruns being the fix. First classify a few weeks of failures... by cause... upstream data late, bad data, resource limits, or code. Then fix each class... dependency sensors instead of fixed start times... data-quality gates that fail fast... idempotent stages so a retry is safe... and retries only for transient errors.
+
+Q: Unit tests prove a check works in Jenkins. How do you know it's alive in production today?
+K: alive in production, canary, checks are blind, know it's alive
+So a morning canary. A job writes a few known-bad records... for a dummy account... a fill with no drop copy... a price outside the spread... a position mismatch. Each has to come out the other end... as an alert, within a short window. If one doesn't... the rota gets paged... that the checks are blind.
+
+Q: Quarantined flaky tests usually become a graveyard. How did you stop that?
+K: flaky tests, quarantine, graveyard
+So automation and an expiry. A post-build step... spots fail-then-pass on the same commit... groups failures by stack trace... and opens one ticket for the code owner... with the seed and the rerun command. Quarantined tests still run... they just don't block. And after about two weeks... an unfixed one goes to the team lead... fix it or delete it.
+
+Q: Design an event-driven backtester for a strategy.
+K: backtester, backtest, event-driven
+So one boundary first... what I built is a deterministic simulation... of production code against a simulated exchange... not a research backtest. But the design overlaps. So replay point-in-time data... merged in receive-timestamp order... through one event queue. The strategy only sees time from events... so live and simulated code are the same. Then model latency... and fills with queue position... and fees.
+
+> Let the interviewer steer from here. If asked how backtests lie: lookahead, survivorship, optimistic fills, overfitting.
+
+Q: Today's live PnL is well below what the simulator says. How do you split the problem?
+K: live pnl, simulator says, split the problem, sim vs live
+So three buckets... checked in order, never guessed. Decisions... given the same inputs and fills... did live and the simulator want the same orders? If not... it's code, config or a clock. Then data... a stale leg, a gap... a missed split or a wrong tick size. Then execution... amends losing queue priority... and a fill model that was too kind.
+
+## Round 6 · C++ and systems
+Q: You sum a 2D array with nested loops. Does swapping the loops matter?
+K: 2d array, swapping the loops, loop order, row-major
+A lot, yeah. So C++ is row-major... so walking a row is sequential... each sixty-four byte line serves several elements... and the prefetcher keeps up. Flip it... and every access strides across rows... missing L one constantly... and at large sizes the TLB too. Same big O... but several times slower.
+
+Q: Stack versus heap: which is faster, and why?
+K: stack vs heap, stack versus heap, heap vs stack
+So stack allocation... is just a stack-pointer bump... the memory's already hot in cache... and cleanup is free. The heap goes through malloc... arena locks or thread caches... fragmentation... and maybe page faults on first touch. But the stack is small... so big or long-lived data... goes on the heap... ideally pre-allocated.
+
+Q: Describe virtual memory. Why care on a trading box?
+K: virtual memory, page table, page fault, tlb, huge page
+So every process gets its own address space... mapped to physical frames through page tables... cached in the TLB. On a trading box... the risks are page faults on first touch... and TLB misses on big working sets. So pre-fault the pools before the open... lock them in memory... and huge pages for big buffers. We saw that in replay... the first burst after a restart... had a worse tail... until we pre-faulted.
+
+Q: What is undefined behaviour, and why should a trading firm care?
+K: undefined behaviour, undefined behavior, ub, sanitizer
+So it's behaviour the standard doesn't define... signed overflow, out-of-bounds access... data races, use-after-free... strict-aliasing violations. And the optimiser assumes it never happens... so it can silently delete... a bounds check that can't fail. So you run the sanitizers in CI... UBSan, ASan and TSan. Our ring ran... under ThreadSanitizer.
+
+Q: Why does a base class need a virtual destructor? And what about diamond inheritance?
+K: virtual destructor, diamond inheritance, base pointer
+So if you delete a derived object... through a base pointer... and the destructor isn't virtual... that's undefined behaviour... in practice the derived part isn't destroyed... so you leak. And in a diamond... without virtual inheritance... you get two copies of the top base. With it... one shared subobject... that the most-derived class constructs.
+
+Q: How do virtual functions work, and why avoid them on the hot path?
+K: virtual functions, vtable, vptr, devirtualise
+So each polymorphic object... has a vptr to its class's vtable... and a call loads the vptr... then the slot... then jumps indirectly. The costs are... a possible cache miss... no inlining... and branch mispredicts when the type varies. When types are known at compile time... I'd use templates or CRTP... or mark the class final... so the compiler can devirtualise.
+
+Q: How do std::vector and std::unordered_map work inside?
+K: std::vector, unordered_map, push_back, rehash, vector work inside
+So vector is contiguous... with geometric growth... so push back is amortised O of one... but growth reallocates... and invalidates every iterator. Unordered map... is separate chaining with node allocations... so pointer chasing... plus a full rehash... when the load factor passes one. That's a latency spike... so reserve up front... or use a flat open-addressed map.
+
+Q: Is shared_ptr thread-safe?
+K: shared_ptr, shared pointer, thread-safe, control block
+So the control block is... the count updates are atomic. But the pointee isn't protected... and neither is one shared pointer object... written by two threads... that needs the atomic shared pointer from C++ twenty. And those atomic increments... are why I'd pass by reference... on hot paths.
+
+Q: TCP versus UDP. How does TCP actually work?
+K: tcp vs udp, tcp versus udp, how does tcp work, nagle
+So TCP is connection-oriented... a three-way handshake... sequence numbers and ACKs... retransmission... flow control through the receive window... and congestion control. UDP is fire-and-forget datagrams. In trading... exchanges multicast market data over UDP... with sequence numbers and A B feeds... and order entry runs over TCP. And on order sockets... you set TCP no-delay... so Nagle doesn't hold small writes.
+
+Q: You mentioned handing Solace callbacks to a worker through a ring. Code an SPSC ring buffer.
+K: spsc, ring buffer, lock-free, lock free, single producer
+So single producer, single consumer... each index has only one writer... so no locks, no CAS... just atomics. Producer writes the slot... then publishes tail with release... consumer reads it with acquire. Power-of-two capacity so I can mask... each side on its own cache line... with a cached copy of the other index.
+
+```cpp
+#include <array>
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+#include <type_traits>
+
+template <typename T, std::size_t Capacity>
+    requires (Capacity > 0 && (Capacity & (Capacity - 1)) == 0 &&
+              std::is_trivially_copyable_v<T>)
+class SPSCRingBuffer {
+public:
+    static constexpr std::size_t kMask = Capacity - 1;
+    static constexpr std::size_t kLine = 64;   // 128 on CPUs with adjacent-line prefetch
+
+    bool try_push(const T& item) noexcept {                 // producer thread only
+        const uint64_t tail = tail_.load(std::memory_order_relaxed);
+        if (tail - cached_head_ == Capacity) {
+            cached_head_ = head_.load(std::memory_order_acquire);
+            if (tail - cached_head_ == Capacity) return false;   // full
+        }
+        buf_[tail & kMask] = item;                               // write the data first
+        tail_.store(tail + 1, std::memory_order_release);        // then publish it
+        return true;
+    }
+
+    bool try_pop(T& out) noexcept {                         // consumer thread only
+        const uint64_t head = head_.load(std::memory_order_relaxed);
+        if (cached_tail_ == head) {
+            cached_tail_ = tail_.load(std::memory_order_acquire);
+            if (cached_tail_ == head) return false;              // empty
+        }
+        out = buf_[head & kMask];                                // read before freeing the slot
+        head_.store(head + 1, std::memory_order_release);        // hand the slot back
+        return true;
+    }
+
+private:
+    alignas(kLine) std::atomic<uint64_t> tail_{0};
+    uint64_t cached_head_{0};                 // producer-private
+    alignas(kLine) std::atomic<uint64_t> head_{0};
+    uint64_t cached_tail_{0};                 // consumer-private
+    alignas(kLine) std::array<T, Capacity> buf_{};
+};
+```
+
+Push and pop are O of one... wait-free. Space is... O of N.
+
+Q: Why relaxed on your own index but acquire on the other side's?
+K: relaxed, acquire, memory order, own index
+So only the producer writes tail... so reading my own index... needs no synchronisation. The acquire on head... pairs with the consumer's release... which guarantees the consumer has finished... reading a slot... before I overwrite it.
+
+Q: What have you actually done below the socket API?
+K: below the socket api, kernel bypass, home lab, ef_vi, dpdk
+Not in production, honestly... ours stops at kernel TCP. At home... I cabled two old desktops... with Intel i two-ten NICs... and built a UDP ping-pong benchmark... using NIC hardware timestamps... to split wire time... from the kernel receive wake-up. The biggest win was... turning off the driver's interrupt moderation... not busy polling. Next is DPDK... on the same cards.
+
+## Round 7 · Data, numerics and quantitative reasoning
+Q: Five-minute VWAP per symbol in q?
+K: vwap in q, five-minute vwap, xbar, wavg
+So xbar buckets the time... and wavg is the size-weighted average.
+
+```q
+select vwap: size wavg price by sym, 5 xbar time.minute from trade
+```
+
+So one line... grouped by symbol... and the five-minute bucket.
+
+Q: How do your checks align fills to the prevailing quote?
+K: align fills, prevailing quote, as-of join, aj
+So an as-of join... aj on sym and time... fills against quotes... which takes the last quote... at or before each fill. For speed... sym goes first in the join columns... quotes carry the grouped attribute in memory... or parted on disk... with time sorted within sym. And on-disk queries... filter by date first.
+
+Q: Find fills that are missing from the broker's drop copy.
+K: missing from the broker, missing fills, drop copy, anti-join
+So an anti-join on execution ID... fills whose exec ID... isn't in the drop copy.
+
+```q
+select from fills where not execId in exec execId from dropcopy
+```
+
+In practice it runs after a grace window... so a late drop copy... isn't flagged as missing. That's why capture breaks... surface within about five minutes.
+
+Q: In SQL: find sequence gaps per topic.
+K: sequence gaps, sql, gaps per topic, lag
+So a window function... LAG of the sequence... partitioned by topic, ordered by sequence... then keep the rows... where it jumps by more than one.
+
+```sql
+SELECT topic, prev_seq + 1 AS gap_start, seq - 1 AS gap_end
+FROM (
+    SELECT topic, seq,
+           LAG(seq) OVER (PARTITION BY topic ORDER BY seq) AS prev_seq
+    FROM md_messages
+) t
+WHERE seq > prev_seq + 1;
+```
+
+So each row is one gap... with its start and end. The first row per topic... has a null previous... so it drops out.
+
+Q: Why does 0.1 + 0.2 not equal 0.3, and how do you compare floats?
+K: 0.1 + 0.2, compare floats, floating point, isclose
+So neither zero point one nor zero point two... is exactly representable in binary... so the sum rounds differently... from zero point three. So compare with a tolerance... relative plus absolute... and the absolute part matters near zero. And for prices... I keep integer ticks... so equality is exact.
+
+Q: Can floating point break your golden-file replays?
+K: golden-file, golden file, floating point break, summation order
+Yeah. Summation order changes the last bits... so fast-math, FMA contraction... or a different thread count... can move a PnL in its last digits. That's why our PnL checks... use documented tolerances... that the researchers signed off... while IDs and counts... have to match exactly.
+
+Q: Write a standard deviation, then make it streaming. When does the naive version fail?
+K: standard deviation, welford, streaming, naive version
+So the naive one-pass... mean of squares minus square of the mean... has catastrophic cancellation... when the mean is large relative to the spread... like prices around ten thousand... moving by cents. It can even go negative. So Welford's update... one pass, numerically stable.
+
+```python
+def running_std(xs):
+    n, mean, m2 = 0, 0.0, 0.0
+    for x in xs:
+        n += 1
+        d = x - mean
+        mean += d / n
+        m2 += d * (x - mean)          # uses the old and the new mean
+    return (m2 / (n - 1)) ** 0.5 if n > 1 else float("nan")
+```
+
+O of n time, O of one space... and for a rolling window... same idea, with a removal step.
+
+Q: n random variables all share pairwise correlation c. What's the range of c?
+K: pairwise correlation, range of c, equal correlation
+So at most one. For the lower bound... standardise them... and the variance of the sum... can't be negative. So n plus n times n minus one times c... is at least zero... which gives c at least... minus one over n minus one. And that's attainable... take i.i.d. normals... and subtract their sample mean.
+
+Q: You run one pass of bubble sort on a random array. What's the probability it ends up sorted?
+K: bubble sort, one pass, probability it ends up sorted
+Hmm... assuming distinct elements, random order? Small cases... n two always works... n three, four of six. So I think... two to the n minus one... over n factorial. The reason... the max bubbles to the end... so the part before it... has to sort in one pass... and the part after... must already be sorted.
+
+Q: Expected rolls of a fair die to get six sixes in a row?
+K: six sixes, consecutive sixes, expected rolls
+So let T k be the expected rolls... to reach k in a row. From k minus one... one more roll finishes... with probability one sixth... otherwise I start over. That gives T k equals... six T k minus one, plus six. So T six is... six plus six squared... up to six to the sixth... about fifty-six thousand.
+
+## Round 8 · ML, GPU and trading-system depth
+Q: Explain how a neural network trains.
+K: neural network, backpropagation, how a neural network trains
+So a forward pass... computes predictions and a loss. Backpropagation applies the chain rule... to get the gradient for every weight... and an optimiser like SGD or Adam... steps the weights against it... over mini-batches. Overfitting shows as... validation loss rising... while training loss falls. And for financial data... time-ordered splits... never shuffled.
+
+Q: Researchers say training is slow. nvidia-smi shows about thirty percent GPU utilisation. What do you check?
+K: gpu utilisation, gpu utilization, training is slow, nvidia-smi, thirty percent
+Honestly... I haven't tuned GPU jobs in production. But low utilisation usually means... the GPU is starved, not slow. So first the input pipeline... data-loader workers, pinned memory, prefetching... and the file format. Then sync points... like calling item... or printing the loss every step. Same method as my latency work... measure, find the real bottleneck... change one thing.
+
+> Honest gap: say it once, then show the method.
+
+Q: And once the GPU is fed?
+K: once the gpu is fed, mixed precision, bigger batches
+So bigger batches... if the maths allows. Mixed precision... which can roughly double throughput. Compiling the model... to fuse small kernels. And then multiple GPUs. I'd profile before and after each change... with the PyTorch profiler. But again... that's how I'd reason about it... not something I've done in production.
+
+Q: A gradient-boosted model's inference is too slow. How do you speed it up?
+K: gradient-boosted, tree-model inference, tree model, inference is too slow
+So batch first... predict on arrays... never row by row in Python. Then the library's compiled predictor with threads... or compile the trees to native code. And if I wrote my own... flatten each tree into one contiguous array... so traversal is just index arithmetic... over cache-friendly memory.
+
+```cpp
+#include <cstdint>
+#include <vector>
+
+struct Node {
+    int32_t feature;     // < 0 means leaf
+    float   threshold;
+    int32_t left, right;
+    float   value;       // leaf output
+};
+
+float predict_tree(const std::vector<Node>& t, const float* x) {
+    int32_t i = 0;
+    while (t[i].feature >= 0)
+        i = (x[t[i].feature] <= t[i].threshold) ? t[i].left : t[i].right;
+    return t[i].value;
+}
+```
+
+Then trees in the outer loop, rows inside... so one tree stays hot in cache... and diff predictions against the original... before shipping.
+
+Q: Design a matching engine in C++.
+K: matching engine, order book, price-time, price time priority
+Okay so... I'll assume limit, market, cancel... price-time priority. One book per symbol... sorted price levels... each level a FIFO queue... plus a hash map on order ID... so cancel is O of one. Matching... an incoming buy walks the asks from the best level... while its limit crosses... and the leftover rests. Single-threaded per book, no locks... orders pre-allocated... and every input journaled, so it replays exactly.
+
+> Let the interviewer steer from here. Boundary: you worked around a matching-engine simulator; you did not write one.
+
+Q: You send a cancel and get a fill. What happened, and what does your position say?
+K: cancel and get a fill, cancel-vs-fill, too late to cancel
+So a cancel-versus-fill race. The fill crossed the cancel in flight... and I'd get a cancel reject... too late to cancel. The position has to include the fill. So never assume a cancel worked... until it's acked... which is why pre-trade risk... only releases open quantity... on the ack or a fill.
+
+## Round 9 · Final round: team lead and researcher
+Q: Something breaks during trading hours and you're the only one awake. What do you do?
+K: only one awake, breaks during trading hours, something breaks
+So... protect trading first. If a system's output is in doubt... say so... and get it pulled or paused... never let a default value through. Then diagnose from evidence... act... and keep a running log... of what I did and when. Decisions that aren't mine... I escalate with the diagnosis attached... and I write it up the same day.
+
+Q: The posting says reliable availability during trading hours. How do you feel about that?
+K: availability, reliable availability, trading hours
+Fine, honestly... I'm on an Asia-hours rota now. I'd want to understand... how the team splits support across time zones... and how handover works... so being available is predictable... rather than always-on.
+
+Q: Tell me about a disagreement.
+K: disagreement, disagree, conflict
+So our kdb checks... raised dozens of alerts a day... and the desk had started ignoring them. My instinct was to keep everything firing. The senior trader said... an ignored alert protects nobody... and the data agreed... most weren't worth a look. So together... we set tolerances per instrument... from tick size and spread... deduplicated repeats... and paged only on critical breaks. Now it's a handful a day... mostly real.
+
+Q: And a disagreement with a researcher?
+K: with a researcher, researcher disagreement, golden files
+So a researcher wanted golden files... to match PnL exactly. I argued exact float matches... would fail on harmless compiler or library changes. We settled on... exact matching for IDs and counts... and documented tolerances for prices and PnL... that the researcher chose and signed off.
+
+Q: Tell me about a time someone wanted to ship fast and you thought it was risky.
+K: ship fast, thought it was risky, pushed back, push back
+So before the replay rig was a Jenkins gate... a messaging-client change was due... before a busy session... tested only on low-rate synthetic feeds. Rather than block it on opinion... I asked for one forced-failover run. The change itself was fine... but the run exposed a thundering herd... in reconnect defaults that were already live. So we added backoff with jitter... and shipped slightly late.
+
+Q: Tell me about an incident you caused.
+K: incident you caused, production incident, mistake, went wrong in production
+Yeah... the async logging rollout on the order path. The queue's overflow policy... was wait for space... and production logs went to a slower shared volume... than my replay host. So at the first live open... the hot thread waited on the logger... for well under a minute... until I flipped the switch back. Now logging never blocks the hot path... and before a rollout... I list every difference... between test and production.
+
+Q: The Claude Code skills. What is a skill, and isn't AI-written code risky in a trading firm?
+K: claude code skills, what is a skill, ai-written code, ai tools, harness
+So a skill is a versioned folder... of instructions, templates and examples... that Claude loads when it's relevant. I codified our test conventions... the simulated clock, fixed seeds, float tolerances. And AI-assisted changes... go through the same code-owner review... CI and benchmark gates as any code... hot-path C++ needs a performance reviewer. First-pass approval went... from about thirty percent to seventy.
+
+Q: What's your biggest weakness?
+K: weakness, biggest weakness
+I think... I can over-invest in measurement and tooling... before the first fix. On big problems it pays off... on small ones it's slow. So now I timebox... agree the metric... take a quick profile... and only build tooling... if the first fix doesn't hold.
+
+Q: What gaps would you need to close for this seat?
+K: gaps, need to close, what gaps, missing skills
+So honestly... three, I think. I haven't optimised GPU jobs in production... I know the method, not the scars. Terraform and Ansible... I know the concepts but haven't owned them. And my performance work... stops at kernel TCP. I'd close them the way I learned q and C++... on real problems... with people reviewing everything.
+
+Q: Where do you see yourself in three to five years?
+K: three to five years, 3-5 years, five years, years from now
+So I'd like to be the person... the team trusts with the whole path... from research to live... someone researchers call first... when a job or a result looks wrong. And over time... less firefighting, more performance work... on the Python, the C++ underneath... and maybe the GPU side. Eventually a tech-lead kind of role... if it keeps me close to the code.
+
+Q: Notice period and non-compete?
+K: notice period, non-compete, non compete, start date
+So I have a notice period with Millennium... followed by a non-compete... so my earliest start depends on those terms... unless they release me sooner. I'd resign as soon as I've signed... and I'm happy to share the restriction clauses... at offer stage.
+
+> Salary, if asked: "I'd like to understand the level and scope first." No numbers.
+
+Q: What questions do you have for us?
+K: questions do you have, questions for us, any questions
+So a few, if that's okay... What does the monitoring stack look like today... and what share of the week... is firefighting versus development? How is support split across time zones... and how does handover work? And for the researcher... what breaks most often... between research and risk-on... and what would you want this seat to fix first?
+</script>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const LS_KEY = 'interview_test_v1';
+    const MAX_DOM_TURNS = 30;
+    const FENCE = '```';
+
+    function parseBank(src) {
+      const cats = [];
+      let cat = null, item = null;
+      const flush = () => { if (item) { item.body = item.lines.join('\n').trim(); delete item.lines; } };
+      src.replace(/\r\n/g, '\n').split('\n').forEach((line) => {
+        if (line.startsWith('## ')) {
+          flush(); item = null;
+          const demo = line[3] === '*';
+          cat = { title: line.slice(demo ? 4 : 3).trim(), demo, items: [] };
+          cats.push(cat);
+        } else if (line.startsWith('Q: ') && cat) {
+          flush();
+          item = { q: line.slice(3).trim(), keys: [], lines: [], cat: cat.title, demo: cat.demo };
+          cat.items.push(item);
+        } else if (line.startsWith('K: ') && item && !item.lines.length) {
+          item.keys = line.slice(3).toLowerCase().split(',').map((s) => s.trim()).filter(Boolean);
+        } else if (item) {
+          item.lines.push(line);
+        }
+      });
+      flush();
+      return cats;
+    }
+    const BANK = parseBank($('bankSrc').textContent);
+    const FLAT = [];
+    BANK.forEach((cat) => {
+      const m = cat.title.match(/^Round\s+(\d+)\s*[·:-]\s*(.*)$/);
+      cat.round = m ? m[1] : '';
+      cat.name = m ? m[2] : cat.title;
+      cat.items.forEach((it, i) => { it.idx = FLAT.length; it.cat = cat; it.pos = i + 1; FLAT.push(it); });
+    });
+    const N = FLAT.length;
+
+    /* ---------------- State ---------------- */
+    const state = {
+      idx: -1,                 // question on screen (-1 = not started)
+      phase: 'idle',           // idle | asking | question | thinking | streaming | answered | end
+      speed: 'fast', textSize: 'm', typeQ: true, showCues: true,
+      done: {},                // idx -> true once its answer has been shown
+      timers: [], rafId: null, cur: null,
+      codeStore: Object.create(null), codeCounter: 0
+    };
+    const PERSIST = ['idx', 'speed', 'textSize', 'typeQ', 'showCues', 'done'];
+    function save() {
+      try {
+        const out = {};
+        PERSIST.forEach((k) => { out[k] = state[k]; });
+        localStorage.setItem(LS_KEY, JSON.stringify(out));
+      } catch (_) {}
+    }
+    function load() {
+      try {
+        const data = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
+        if (!data) return;
+        PERSIST.forEach((k) => { if (data[k] !== undefined && data[k] !== null) state[k] = data[k]; });
+        if (typeof state.idx !== 'number' || state.idx < -1 || state.idx >= N) state.idx = -1;
+        if (!state.done || typeof state.done !== 'object') state.done = {};
+        if (!['fast', 'std', 'off'].includes(state.speed)) state.speed = 'fast';
+      } catch (_) {}
+    }
+
+    /* ---------------- Rendering ---------------- */
+    function esc(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    const KEYWORDS = 'def|class|return|if|elif|else|for|while|break|continue|in|not|and|or|is|None|True|False|import|from|as|with|try|except|finally|raise|lambda|yield|pass|self|' +
+      'const|let|var|function|async|await|new|this|int|long|bool|void|auto|struct|public|private|protected|true|false|nullptr|template|typename|static|static_assert|alignas|' +
+      'constexpr|noexcept|namespace|using|inline|explicit|virtual|override|size_t|float|double|char|unsigned|switch|case|default|do|' +
+      'SELECT|FROM|WHERE|JOIN|GROUP|BY|ORDER|LIMIT|AS|ON|select|from|where|by';
+    const HL_CACHE = Object.create(null);
+    function highlighter(lang) {
+      const l = (lang || '').toLowerCase();
+      const kind = ['python', 'py', 'sh', 'bash', 'shell', 'yaml', 'q'].includes(l) ? 'hash' : (l === 'sql' ? 'sql' : 'c');
+      if (!HL_CACHE[kind]) {
+        const cmt = kind === 'hash' ? '#[^\\n]*' : (kind === 'sql' ? '--[^\\n]*' : '//[^\\n]*|/\\*.*?\\*/');
+        HL_CACHE[kind] = new RegExp(
+          `(${cmt})` +
+          `|("(?:\\\\.|[^"\\\\])*"|'(?:\\\\.|[^'\\\\])*')` +
+          `|\\b(${KEYWORDS})\\b` +
+          `|\\b(\\d+(?:\\.\\d+)?)\\b`, 'g');
+      }
+      return HL_CACHE[kind];
+    }
+    function highlightLine(line, lang) {
+      const rx = highlighter(lang);
+      rx.lastIndex = 0;
+      let out = '', last = 0, m;
+      while ((m = rx.exec(line)) !== null) {
+        if (m.index > last) out += esc(line.slice(last, m.index));
+        const tok = esc(m[0]);
+        out += `<span class="${m[1] ? 'tk-c' : m[2] ? 'tk-s' : m[3] ? 'tk-k' : 'tk-n'}">${tok}</span>`;
+        last = rx.lastIndex;
+        if (m[0] === '') rx.lastIndex++;
+      }
+      if (last < line.length) out += esc(line.slice(last));
+      return out || '&nbsp;';
+    }
+
+    /* Line diff (LCS) between previous and new code */
+    function diffRows(a, b) {
+      const n = a.length, m = b.length;
+      const dp = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+      for (let i = n - 1; i >= 0; i--) {
+        for (let j = m - 1; j >= 0; j--) {
+          dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+        }
+      }
+      const lcs = dp[0][0];
+      if (lcs / Math.max(n, m, 1) < 0.3) return null;       // a different problem, not an edit
+
+      const ops = [];
+      let i = 0, j = 0;
+      while (i < n && j < m) {
+        if (a[i] === b[j]) { ops.push({ k: 'same', text: b[j] }); i++; j++; }
+        else if (dp[i + 1][j] >= dp[i][j + 1]) { ops.push({ k: 'del', text: a[i] }); i++; }
+        else { ops.push({ k: 'add', text: b[j] }); j++; }
+      }
+      while (i < n) ops.push({ k: 'del', text: a[i++] });
+      while (j < m) ops.push({ k: 'add', text: b[j++] });
+
+      // Within a hunk: paired add+del = modified (~); extra adds = added (+); extra dels = ghost rows
+      const rows = [];
+      let p = 0, lineNo = 0;
+      while (p < ops.length) {
+        if (ops[p].k === 'same') { rows.push({ k: 'same', n: ++lineNo, text: ops[p].text }); p++; continue; }
+        const adds = [], dels = [];
+        while (p < ops.length && ops[p].k !== 'same') { (ops[p].k === 'add' ? adds : dels).push(ops[p].text); p++; }
+        adds.forEach((text, idx) => rows.push({ k: idx < dels.length ? 'mod' : 'add', n: ++lineNo, text }));
+        dels.slice(adds.length).forEach((text) => rows.push({ k: 'del', n: null, text }));
+      }
+      const changed = rows.filter((r) => r.k === 'mod' || r.k === 'add').map((r) => r.n);
+      const removed = rows.filter((r) => r.k === 'del').length;
+      const ranges = [];
+      changed.forEach((ln) => {
+        const lastR = ranges[ranges.length - 1];
+        if (lastR && ln === lastR[1] + 1) lastR[1] = ln; else ranges.push([ln, ln]);
+      });
+      let summary = ranges.map((r) => (r[0] === r[1] ? `L${r[0]}` : `L${r[0]}–${r[1]}`)).join(', ');
+      if (!summary && removed) summary = `${removed} removed`;
+      return { rows, summary, any: changed.length + removed > 0 };
+    }
+
+    /* Wrapped lines hang two columns past their own indent, so wrapped code still reads as code */
+    function hang(text) {
+      const k = text.match(/^[ \t]*/)[0].replace(/\t/g, '    ').length + 2;
+      return ` style="padding-left:calc(10px + ${k}ch);text-indent:-${k}ch"`;
+    }
+
+    function renderCodeCard(lang, code, id, baseLines, note) {
+      const cleanLang = (lang || 'code').trim() || 'code';
+      const trimmed = code.replace(/\r\n/g, '\n').replace(/\n+$/, '');
+      const lines = trimmed.split('\n').map((l) => l.replace(/\s+$/, ''));
+      state.codeStore[id] = lines.join('\n');
+
+      const diff = baseLines ? diffRows(baseLines, lines) : null;
+      let rows = '', meta = `${esc(cleanLang)} · ${lines.length}L`, btns = '', cls = 'code-card wrap' + (note === 'updating…' ? ' pending' : '');
+
+      if (diff && diff.any) {
+        // fold long unchanged stretches (2 context lines each side) for Changes mode
+        const R = diff.rows, hide = new Array(R.length).fill(false);
+        let s = 0;
+        while (s < R.length) {
+          if (R[s].k !== 'same') { s++; continue; }
+          let e = s;
+          while (e < R.length && R[e].k === 'same') e++;
+          const from = s === 0 ? s : s + 2, to = e === R.length ? e : e - 2;
+          if (to - from >= 2) for (let x = from; x < to; x++) hide[x] = true;
+          s = e;
+        }
+        for (let x = 0; x < R.length; x++) {
+          const r = R[x];
+          if (hide[x] && (x === 0 || !hide[x - 1])) {
+            let cnt = 0;
+            while (x + cnt < R.length && hide[x + cnt]) cnt++;
+            rows += `<tr class="fold-div" onclick="unfold(this)"><td class="gutter">⋯</td><td class="cline">⋯ ${cnt} unchanged lines (tap to show)</td></tr>`;
+          }
+          const mk = r.k === 'add' ? '+' : r.k === 'mod' ? '~' : r.k === 'del' ? '–' : '';
+          const g = (mk ? `<span class="mk">${mk}</span>` : '') + (r.n === null ? '' : r.n);
+          rows += `<tr class="${r.k === 'same' ? '' : r.k}${hide[x] ? ' fold' : ''}"><td class="gutter">${g}</td><td class="cline"${hang(r.text)}>${highlightLine(r.text, cleanLang)}</td></tr>`;
+        }
+        meta += ` · <span class="upd">Updated ${esc(diff.summary)}</span>`;
+        // the whole new code stays on screen with the changed lines marked; "Changes" folds the rest away on request
+        btns += `<button class="code-btn" onclick="toggleChanges(this)">Full</button>`;
+      } else {
+        for (let i = 0; i < lines.length; i++) {
+          rows += `<tr><td class="gutter">${i + 1}</td><td class="cline"${hang(lines[i])}>${highlightLine(lines[i], cleanLang)}</td></tr>`;
+        }
+        if (diff) meta += ' · no changes';
+      }
+      if (note) meta += ` · ${esc(note)}`;
+      btns += `<button class="code-btn on" onclick="toggleWrap(this)">Wrap</button><button class="code-btn" onclick="copyCode('${id}', this)">Copy</button>`;
+      return `<div class="${cls}"><div class="code-head" onclick="this.parentElement.classList.remove('gone')"><span class="code-meta">${meta}</span><span class="code-btns">${btns}</span></div><div class="code-scroll"><table class="code-table"><tbody>${rows}</tbody></table></div></div>`;
+    }
+
+    function unfold(tr) {
+      let nx = tr.nextElementSibling;
+      while (nx && nx.classList.contains('fold')) { nx.classList.remove('fold'); nx = nx.nextElementSibling; }
+      tr.remove();
+    }
+    function toggleChanges(btn) {
+      const card = btn.closest('.code-card');
+      const on = card.classList.toggle('changes');
+      btn.textContent = on ? 'Changes' : 'Full';
+      btn.classList.toggle('on', on);
+    }
+    function toggleWrap(btn) {
+      btn.classList.toggle('on', btn.closest('.code-card').classList.toggle('wrap'));
+    }
+    function copyCode(id, btn) {
+      const code = state.codeStore[id] || '';
+      const done = () => {
+        btn.textContent = 'Copied'; btn.classList.add('copied');
+        setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 1200);
+      };
+      const legacy = () => {
+        const ta = document.createElement('textarea');
+        ta.value = code; ta.style.position = 'fixed'; ta.style.left = '-9999px'; ta.style.fontSize = '16px';
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); } catch (_) {}
+        document.body.removeChild(ta); done();
+      };
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(code).then(done, legacy);
+      else legacy();
+    }
+
+    function inlineFmt(text) {
+      return esc(text)
+        .replace(/`([^`]+)`/g, '<code class="inline">$1</code>')
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/\s*(?:\.{3,}|…)(\s*)/g, (m, tail) => `<span class="pz">…</span>${tail ? ' ' : ''}`);
+    }
+
+    function renderTextBlock(chunk) {
+      if (!chunk || !chunk.trim()) return '';
+      const lines = chunk.replace(/\r\n/g, '\n').split('\n');
+      let html = '', inUl = false, inOl = false, para = [];
+      const closeList = () => { if (inUl) { html += '</ul>'; inUl = false; } if (inOl) { html += '</ol>'; inOl = false; } };
+      const closePara = () => { if (para.length) { html += `<p>${inlineFmt(para.join(' '))}</p>`; para = []; } };
+      for (const raw of lines) {
+        const t = raw.trim();
+        if (!t) { closePara(); closeList(); continue; }
+        if (/^\[SESSION CONTINUITY/i.test(t)) continue;
+        if (/^#{1,4}\s+/.test(t)) { closePara(); closeList(); html += `<h4>${inlineFmt(t.replace(/^#{1,4}\s+/, ''))}</h4>`; }
+        else if (/^>\s?/.test(t)) { closePara(); closeList(); html += `<p class="cue">${inlineFmt(t.replace(/^>\s?/, ''))}</p>`; }
+        else if (/^[-*•]\s+/.test(t)) {
+          closePara(); if (inOl) { html += '</ol>'; inOl = false; }
+          if (!inUl) { html += '<ul>'; inUl = true; }
+          html += `<li>${inlineFmt(t.replace(/^[-*•]\s+/, ''))}</li>`;
+        } else if (/^\d+\.\s+/.test(t)) {
+          closePara(); if (inUl) { html += '</ul>'; inUl = false; }
+          if (!inOl) { html += '<ol>'; inOl = true; }
+          html += `<li>${inlineFmt(t.replace(/^\d+\.\s+/, ''))}</li>`;
+        } else { closeList(); para.push(t.replace(/^[“"]|[”"]$/g, '')); }
+      }
+      closePara(); closeList();
+      return html;
+    }
+
+    function parseSegments(md) {
+      const src = md.replace(/\r\n/g, '\n');
+      const segs = [];
+      let pos = 0;
+      while (pos < src.length) {
+        const start = src.indexOf(FENCE, pos);
+        if (start === -1) { segs.push({ type: 'text', text: src.slice(pos) }); break; }
+        if (start > pos) segs.push({ type: 'text', text: src.slice(pos, start) });
+        const nl = src.indexOf('\n', start + 3);
+        if (nl === -1) break;
+        const lang = src.slice(start + 3, nl).trim();
+        const end = src.indexOf('\n' + FENCE, nl);
+        if (end === -1) { segs.push({ type: 'code', lang, code: src.slice(nl + 1), open: true }); break; }
+        segs.push({ type: 'code', lang, code: src.slice(nl + 1, end) });
+        const nextNl = src.indexOf('\n', end + 4);
+        pos = nextNl === -1 ? src.length : nextNl + 1;
+      }
+      return segs.filter((s) => s.type === 'code' || s.text.trim());
+    }
+
+    /* One column at every width: spoken approach, then the code full width and wrapped, then the spoken wrap-up.
+       opts.base  = previous code lines, to mark what changed.
+       opts.hold  = the code currently on screen ({lang, lines}) for a code-related follow-up: it stays in place
+                    while the answer streams, is swapped for the new code once that block is complete, and is kept
+                    unchanged if the answer brings no new code.
+       opts.final = the answer is complete. */
+    function renderAnswer(md, turnPrefix, opts) {
+      opts = opts || {};
+      const segs = parseSegments(md);
+      const hold = opts.hold || null;
+      const lastCodeIdx = segs.map((s) => s.type).lastIndexOf('code');
+      if (lastCodeIdx === -1 && !hold) {
+        return `<div class="say">${segs.map((s) => renderTextBlock(s.text)).join('')}</div>`;
+      }
+      const held = (note) => `<div class="codewrap">${renderCodeCard(hold.lang, hold.lines.join('\n'), `${turnPrefix}_base`, null, note)}</div>`;
+      let html = '', blockIdx = 0;
+      segs.forEach((s, i) => {
+        if (s.type !== 'code') { html += `<div class="saychunk">${renderTextBlock(s.text)}</div>`; return; }
+        const isLast = i === lastCodeIdx;
+        if (isLast && hold && s.open && !opts.final) html += held('updating…');
+        else html += `<div class="codewrap">${renderCodeCard(s.lang, s.code, `${turnPrefix}_${blockIdx++}`, isLast ? (opts.base || (hold && hold.lines) || null) : null)}</div>`;
+      });
+      if (lastCodeIdx === -1) html += held(opts.final ? 'unchanged' : 'current code');
+      return `<div class="split">${html}</div>`;
+    }
+
+    /* After a code update, bring the first changed line to the middle of the screen if it is out of view */
+    function centerFirstChange(bodyEl) {
+      const row = bodyEl.querySelector('tr.add, tr.mod, tr.del');
+      if (!row) return;
+      const stream = $('stream');
+      const r = row.getBoundingClientRect(), s = stream.getBoundingClientRect();
+      if (r.top < s.top + 40 || r.bottom > s.bottom - 40) stream.scrollTop += (r.top - s.top) - s.height / 2 + r.height / 2;
+    }
+
+    function lastCodeOf(md) {
+      const codes = parseSegments(md).filter((s) => s.type === 'code' && !s.open);
+      if (!codes.length) return null;
+      const c = codes[codes.length - 1];
+      return { lang: c.lang || 'code', lines: c.code.replace(/\n+$/, '').split('\n').map((l) => l.replace(/\s+$/, '')) };
+    }
+
+    const STOP = new Set('the a an of to in is it and or for with you your me my do does did what whats why how tell about walk through this that are was can could would should be on at as from have has i we they them'.split(' '));
+    const words = (s) => s.toLowerCase().replace(/[^a-z0-9+#\- ]/g, ' ').split(/\s+/).filter((w) => w.length > 1 && !STOP.has(w));
+
+    function matchBank(prompt) {
+      const p = prompt.toLowerCase();
+      const pw = new Set(words(prompt));
+      let best = null, bestScore = 0;
+      BANK.forEach((cat) => cat.items.forEach((it) => {
+        const keyHits = it.keys.filter((k) => p.includes(k)).length;
+        const qw = words(it.q);
+        const overlap = qw.length ? qw.filter((w) => pw.has(w)).length / qw.length : 0;
+        const score = keyHits * 1.5 + overlap;
+        if (score > bestScore && (keyHits > 0 || overlap >= 0.6)) { best = it; bestScore = score; }
+      }));
+      return best;
+    }
+
+    /* ---------------- Top bar + controls ---------------- */
+    function setTopStatus(kind, htmlText) {
+      $('statusDot').className = `dot ${kind}`;
+      $('metricText').innerHTML = htmlText;
+    }
+    const busy = () => state.phase === 'asking' || state.phase === 'thinking' || state.phase === 'streaming';
+    const doneCount = () => Object.keys(state.done).length;
+
+    function updateUI() {
+      const it = state.idx >= 0 ? FLAT[state.idx] : null;
+      const pill = $('cachePill');
+      pill.textContent = it ? `Q ${state.idx + 1}/${N}` : `${N} Q`;
+      pill.className = 'cache-pill' + (state.phase === 'answered' ? ' hit' : state.phase === 'question' ? ' write' : '');
+      $('roundBtn').innerHTML = it ? `R${esc(it.cat.round)} <span>${it.pos}/${it.cat.items.length}</span>` : `R${esc(BANK[0].round)} <span>0/${BANK[0].items.length}</span>`;
+      $('prevBtn').disabled = state.idx <= 0;
+      const btn = $('sendBtn');
+      const streaming = state.phase === 'thinking' || state.phase === 'streaming' || state.phase === 'asking';
+      btn.textContent = streaming ? 'Skip' : (state.phase === 'end' ? 'Restart' : 'Next');
+      btn.classList.toggle('skip', streaming);
+      const next = state.idx + 1 < N ? FLAT[state.idx + 1] : null;
+      $('promptInput').placeholder =
+        state.phase === 'question' ? 'Next shows the answer…'
+        : state.phase === 'answered' ? (next ? `Next brings question ${next.idx + 1} of ${N}…` : 'That was the last question.')
+        : state.phase === 'idle' ? (it ? 'Press Next to carry on…' : 'Press Next to start…')
+        : state.phase === 'end' ? 'Finished. Next starts again from question 1.'
+        : 'Next skips the wait…';
+      $('ctxBadge').textContent = `Pre-processed · ${state.speed === 'fast' ? 'Fast' : state.speed === 'std' ? 'Std' : 'Instant'} · ${doneCount()}/${N} answered`;
+      ['fast', 'std', 'off'].forEach((s) => {
+        $('pill-' + s).classList.toggle('active', state.speed === s);
+        $('spd-' + s).classList.toggle('active', state.speed === s);
+      });
+      ['m', 'l', 'xl'].forEach((s) => $('ts-' + s).classList.toggle('active', state.textSize === s));
+      document.body.classList.toggle('ts-l', state.textSize === 'l');
+      document.body.classList.toggle('ts-xl', state.textSize === 'xl');
+      $('typeQCheck').checked = !!state.typeQ;
+      $('cueCheck').checked = !!state.showCues;
+      $('progressHint').textContent = `${doneCount()} of ${N} answers shown so far` + (it ? ` · now on question ${state.idx + 1} (Round ${it.cat.round})` : '') + '. Progress is kept in this browser.';
+    }
+    function setAnd(key, val) { state[key] = val; save(); updateUI(); }
+    function setSpeed(s) { setAnd('speed', s); }
+    function setTextSize(sz) { setAnd('textSize', sz); }
+
+    /* ---------------- Turn elements (same layout as the HUD) ---------------- */
+    function newTurnEl(srcLabel) {
+      const stream = $('stream');
+      const hint = $('emptyHint');
+      if (hint) hint.remove();
+      stream.querySelectorAll('.end-box').forEach((e) => e.remove());
+      const prev = stream.lastElementChild;
+      if (prev) prev.style.minHeight = '';
+      // code from earlier turns steps aside; tap its bar to bring it back
+      stream.querySelectorAll('.code-card').forEach((c) => c.classList.add('gone'));
+
+      const turnEl = document.createElement('div');
+      turnEl.className = 'turn';
+      const userEl = document.createElement('div');
+      userEl.className = 'user-pill';
+      const s = document.createElement('span'); s.className = 'src'; s.textContent = srcLabel; userEl.appendChild(s);
+      const textNode = document.createTextNode('');
+      userEl.appendChild(textNode);
+      const bodyEl = document.createElement('div');
+      bodyEl.className = 'assistant-body';
+      turnEl.appendChild(userEl); turnEl.appendChild(bodyEl);
+      stream.appendChild(turnEl);
+
+      const turns = stream.querySelectorAll('.turn');
+      for (let i = 0; i < turns.length - MAX_DOM_TURNS; i++) turns[i].remove();
+
+      // The new question sits at the top of the screen and the answer reads downward from there
+      turnEl.style.minHeight = Math.max(0, stream.clientHeight - 30) + 'px';
+      stream.scrollTop = turnEl.offsetTop - 4;
+      return { turnEl, userEl, textNode, bodyEl };
+    }
+
+    function clearTimers() {
+      state.timers.forEach(clearTimeout); state.timers = [];
+      if (state.rafId !== null) { cancelAnimationFrame(state.rafId); state.rafId = null; }
+    }
+    const later = (fn, ms) => { const t = setTimeout(fn, ms); state.timers.push(t); return t; };
+    const jitter = (lo, hi) => lo + Math.random() * (hi - lo);
+
+    /* ---------------- Step 1: the question comes out ---------------- */
+    function showQuestion(i, opts) {
+      opts = opts || {};
+      finishNow(true);                      // settle whatever was on screen
+      clearTimers();
+      const it = FLAT[i];
+      state.idx = i;
+      const els = newTurnEl(`R${it.cat.round} · Q${i + 1}`);
+      state.cur = Object.assign(els, { item: it, prefix: 'c' + (++state.codeCounter), acc: '', t0: 0, tFirst: null });
+      save();
+
+      const settle = () => {
+        clearTimers();
+        els.userEl.classList.remove('asking');
+        els.textNode.nodeValue = it.q;
+        els.bodyEl.innerHTML = `<span class="wait-line">Press Next for the answer${it.body.includes(FENCE) ? ' · spoken + code' : ''}</span>`;
+        state.phase = 'question';
+        setTopStatus('', `<strong>Q${i + 1}</strong> · Round ${esc(it.cat.round)} · ${esc(it.cat.name)}`);
+        updateUI();
+      };
+      state.cur.settleQuestion = settle;
+
+      if (state.speed === 'off' || !state.typeQ || opts.instant) { settle(); return; }
+
+      // the interviewer takes a breath, then the question comes out at speaking pace (compressed)
+      state.phase = 'asking';
+      els.userEl.classList.add('asking');
+      els.bodyEl.innerHTML = '';
+      setTopStatus('thinking', `Interviewer · <strong>Q${i + 1}</strong> · Round ${esc(it.cat.round)}`);
+      updateUI();
+      const total = Math.min(1600, Math.max(450, it.q.length * 11)) * jitter(0.9, 1.15);
+      const stepMs = 22;
+      let start = 0;
+      const pump = () => {
+        // position comes from the clock, so a throttled background tab catches up instead of crawling
+        const frac = Math.min(1, (performance.now() - start + stepMs) / total);
+        const pos = Math.ceil(frac * it.q.length);
+        // stop on a word boundary so half-words don't flicker
+        let cut = pos;
+        if (cut < it.q.length) { const sp = it.q.lastIndexOf(' ', cut); if (sp > cut - 12 && sp > 0) cut = sp; }
+        els.textNode.nodeValue = it.q.slice(0, cut);
+        if (frac < 1) later(pump, stepMs); else settle();
+      };
+      later(() => { start = performance.now(); pump(); }, jitter(280, 620));
+    }
+
+    /* ---------------- Step 2: the answer, with the HUD's live timing ---------------- */
+    const bodyOf = (it) => (state.showCues ? it.body : it.body.replace(/^> .*$/gm, '').replace(/\n{3,}/g, '\n\n').trim());
+
+    function startAnswer() {
+      const cur = state.cur;
+      if (!cur) return;
+      clearTimers();
+      const text = bodyOf(cur.item);
+      const hasCode = text.includes(FENCE);
+      const effort = hasCode ? 'medium' : 'low';
+      cur.effort = effort; cur.text = text; cur.acc = ''; cur.tFirst = null;
+      cur.t0 = performance.now();
+
+      if (state.speed === 'off') { commitAnswer(true); return; }
+
+      state.phase = 'thinking';
+      cur.bodyEl.innerHTML = `<span class="thinking-line">Thinking (${effort})…</span>`;
+      setTopStatus('thinking', `Thinking… · <strong>${effort}</strong>`);
+      updateUI();
+
+      // Time to first word. Spoken answers: the live HUD measured about 1.2 s (0.9 to 2.1 s). Code takes longer to start.
+      const slow = state.speed === 'std' ? 1.55 : 1;
+      const codeLen = hasCode ? text.length : 0;
+      const ttft = (hasCode
+        ? jitter(2.2, 3.0) + Math.min(1.6, codeLen / 2600)
+        : jitter(0.95, 1.4) + (Math.random() < 0.12 ? jitter(0.2, 0.7) : 0)) * slow * 1000;
+      const tps = (state.speed === 'std' ? 85 : 200) * jitter(0.92, 1.08);
+      const tok = Math.max(1, Math.ceil(text.length / 4));
+      const stepMs = 18;
+      const streamMs = Math.max(120, (tok / tps) * 1000);
+
+      const paint = () => {
+        if (state.rafId !== null) return;
+        state.rafId = requestAnimationFrame(() => {
+          state.rafId = null;
+          cur.bodyEl.innerHTML = renderAnswer(cur.acc, cur.prefix, {});
+          const sec = Math.max(0.05, (performance.now() - cur.tFirst) / 1000);
+          const rate = Math.round(Math.max(1, Math.ceil(cur.acc.length / 4)) / sec);
+          setTopStatus('streaming', `<strong>${((cur.tFirst - cur.t0) / 1000).toFixed(1)}s</strong> ttft · <strong>${rate}</strong> t/s · ${effort}`);
+        });
+      };
+      let pos = 0;
+      const pump = () => {
+        if (cur.tFirst === null) { cur.tFirst = performance.now(); state.phase = 'streaming'; }
+        // position comes from the clock, so a throttled background tab catches up instead of crawling
+        const frac = Math.min(1, (performance.now() - cur.tFirst + stepMs) / streamMs);
+        pos = Math.max(pos, Math.ceil(frac * text.length));
+        cur.acc = text.slice(0, pos);
+        if (pos < text.length) { paint(); later(pump, stepMs); }
+        else commitAnswer(false);
+      };
+      later(pump, ttft);
+    }
+
+    function commitAnswer(instant) {
+      const cur = state.cur;
+      if (!cur) return;
+      clearTimers();
+      const tEnd = performance.now();
+      cur.acc = cur.text;
+      cur.bodyEl.innerHTML = renderAnswer(cur.text, cur.prefix, { final: true });
+      state.phase = 'answered';
+      state.done[state.idx] = true;
+      if (instant || cur.tFirst === null) {
+        setTopStatus('', `<strong>Q${state.idx + 1}</strong> · <strong>instant</strong> · ${cur.effort}`);
+      } else {
+        const ttft = (cur.tFirst - cur.t0) / 1000;
+        const streamSec = Math.max(0.05, (tEnd - cur.tFirst) / 1000);
+        const rate = Math.round(Math.max(1, Math.ceil(cur.text.length / 4)) / streamSec);
+        setTopStatus('', `<strong>${ttft.toFixed(1)}s</strong> ttft · <strong>${((tEnd - cur.t0) / 1000).toFixed(1)}s</strong> · <strong>${rate}</strong> t/s · ${cur.effort}`);
+      }
+      save(); updateUI();
+    }
+
+    /* Settle whatever is mid-flight: a question still being typed, or an answer still streaming.
+       quiet = called while moving to another question, so an unanswered question is simply left as it is. */
+    function finishNow(quiet) {
+      const cur = state.cur;
+      if (!cur) return;
+      if (state.phase === 'asking') { cur.settleQuestion(); }
+      else if (state.phase === 'thinking' || state.phase === 'streaming') { commitAnswer(true); }
+      if (quiet && state.phase === 'question') cur.bodyEl.innerHTML = '<span class="wait-line">Skipped</span>';
+    }
+
+    /* ---------------- The one button ---------------- */
+    function onNext() {
+      const input = $('promptInput');
+      const typed = input.value.trim();
+      if (typed) { input.value = ''; autoGrow(input); jumpByText(typed); return; }
+      if (state.phase === 'asking' || state.phase === 'thinking' || state.phase === 'streaming') { finishNow(false); return; }
+      if (state.phase === 'question') { startAnswer(); return; }
+      if (state.phase === 'end') { restart(true); return; }
+      if (state.phase === 'idle' && state.idx >= 0) { showQuestion(state.idx); return; }   // after Clear or a reload
+      if (state.idx + 1 >= N) { showEnd(); return; }
+      showQuestion(state.idx + 1);
+    }
+    function step(d) {
+      const i = state.idx + d;
+      if (i < 0 || i >= N) return;
+      showQuestion(i);
+    }
+    function jumpByText(text) {
+      const n = /^#?\s*(\d{1,3})$/.exec(text);
+      const it = n ? FLAT[Number(n[1]) - 1] : matchBank(text);
+      if (!it) { setTopStatus('', 'No question matches that · open <strong>Questions</strong> to pick one'); return; }
+      showQuestion(it.idx);
+    }
+    function showEnd() {
+      finishNow(true); clearTimers();
+      state.phase = 'end';
+      const stream = $('stream');
+      const prev = stream.lastElementChild;
+      if (prev) prev.style.minHeight = '';
+      const box = document.createElement('div');
+      box.className = 'end-box';
+      box.innerHTML = `<strong>That was the last question.</strong> ${doneCount()} of ${N} answers shown. Press Next to start again from question 1, or open Questions to pick one.`;
+      stream.appendChild(box);
+      stream.scrollTop = stream.scrollHeight;
+      setTopStatus('', `Finished · <strong>${doneCount()}/${N}</strong>`);
+      updateUI();
+    }
+    function restart(skipConfirm) {
+      if (!skipConfirm && doneCount() && !confirm('Start again from question 1 and clear the progress ticks?')) return;
+      clearTimers();
+      state.idx = -1; state.phase = 'idle'; state.done = {}; state.cur = null;
+      state.codeStore = Object.create(null);
+      save();
+      $('stream').innerHTML = startHintHtml();
+      setTopStatus('', 'Ready');
+      updateUI();
+    }
+    function clearChat() {
+      clearTimers();
+      state.cur = null; state.codeStore = Object.create(null);
+      state.phase = 'idle';
+      $('stream').innerHTML = `<div id="emptyHint" class="empty-hint">Screen cleared · your place is kept` +
+        (state.idx >= 0 ? ` at <code>Q${state.idx + 1}</code>` : '') + `<br /><button class="btn-primary" onclick="onNext()">Carry on</button></div>`;
+      setTopStatus('', 'Ready');
+      updateUI();
+    }
+    function startHintHtml() {
+      const rounds = BANK.map((c) => `R${esc(c.round)} ${esc(c.name)} <code>${c.items.length}</code>`).join('<br />');
+      return `<div id="emptyHint" class="empty-hint"><code>${N} questions</code> · <code>${BANK.length} rounds</code> · Jump · Quantitative Developer, Trading Team<br />` +
+        `<span style="font-size:12px;line-height:1.9">${rounds}</span><br />` +
+        `Each question comes out first. Press <code>Next</code> for the answer, and <code>Next</code> again for the next question.<br />` +
+        `<button class="btn-primary" onclick="onNext()">Start</button></div>`;
+    }
+
+    /* ---------------- Question list ---------------- */
+    function renderBank() {
+      const f = $('bankSearch').value.trim().toLowerCase();
+      let html = '';
+      BANK.forEach((cat) => {
+        const items = cat.items.filter((it) => !f || it.q.toLowerCase().includes(f) || it.keys.some((k) => k.includes(f)) || cat.title.toLowerCase().includes(f));
+        if (!items.length) return;
+        html += `<div class="bank-cat">${esc(cat.title)}</div><div class="bank-grid">` +
+          items.map((it) => `<button class="bank-q${it.idx === state.idx ? ' cur' : ''}${state.done[it.idx] ? ' done' : ''}" onclick="pickBank(${it.idx})">` +
+            `<span class="num">${state.done[it.idx] ? '✓ ' : ''}${it.idx + 1}</span>${esc(it.q)}${it.body.includes(FENCE) ? '<small>spoken + code</small>' : ''}</button>`).join('') +
+          '</div>';
+      });
+      $('bankList').innerHTML = html || '<span class="hint">No question matches that filter.</span>';
+    }
+    function pickBank(i) { closeModal('bankModal'); showQuestion(i); }
+
+    function openModal(id) {
+      if (id === 'bankModal') {
+        $('bankSearch').value = ''; renderBank();
+        $(id).classList.add('open');
+        const cur = $('bankList').querySelector('.bank-q.cur');
+        if (cur) cur.scrollIntoView({ block: 'center' });
+        return;
+      }
+      updateUI();
+      $(id).classList.add('open');
+    }
+    function closeModal(id) { $(id).classList.remove('open'); }
+    function backdropClose(e, id) { if (e.target.id === id) closeModal(id); }
+    const anyModalOpen = () => !!document.querySelector('.modal-backdrop.open');
+
+    /* ---------------- Keys + viewport ---------------- */
+    function autoGrow(el) {
+      el.style.height = 'auto';
+      el.style.height = Math.min(el.scrollHeight, 112) + 'px';
+    }
+    function onInputKey(e) {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); onNext(); }
+    }
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { document.querySelectorAll('.modal-backdrop.open').forEach((m) => m.classList.remove('open')); return; }
+      const tag = (e.target && e.target.tagName) || '';
+      if (tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'BUTTON' && (e.key === ' ' || e.key === 'Enter')) return;
+      if (anyModalOpen() || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight' || e.key === 'n') { e.preventDefault(); onNext(); }
+      else if (e.key === 'ArrowLeft' || e.key === 'p') { e.preventDefault(); step(-1); }
+      else if (e.key === 'q' || e.key === '/') { e.preventDefault(); openModal('bankModal'); }
+    });
+
+    // after a tap, hand focus back to the page so Space and the arrow keys keep driving the sequence
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest && e.target.closest('button');
+      if (b && !b.closest('.modal')) b.blur();
+    });
+
+    /* Keep the composer docked above the on-screen keyboard (iOS Safari, Android foldables) */
+    function fitViewport() {
+      const vv = window.visualViewport;
+      if (!vv) return;
+      const app = $('app');
+      app.style.height = vv.height + 'px';
+      app.style.top = vv.offsetTop + 'px';
+      document.documentElement.style.setProperty('--vvh', vv.height + 'px');
+      document.documentElement.style.setProperty('--vvt', vv.offsetTop + 'px');
+      if (document.documentElement.scrollTop) window.scrollTo(0, 0);
+    }
+
+    (function init() {
+      load();
+      if (state.idx >= 0) {
+        // pick up where the last session stopped: the same question, answer not yet shown
+        showQuestion(state.idx, { instant: true });
+        setTopStatus('', `Resumed at <strong>Q${state.idx + 1}</strong> · Round ${esc(FLAT[state.idx].cat.round)}`);
+      } else {
+        $('stream').innerHTML = startHintHtml();
+        setTopStatus('', 'Ready');
+      }
+      updateUI();
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', fitViewport);
+        window.visualViewport.addEventListener('scroll', fitViewport);
+        fitViewport();
+      }
+      window.addEventListener('pagehide', save);
+
+      // Keep the screen on during a session (needs https or localhost; silently skipped elsewhere)
+      let wakeLock = null;
+      const keepAwake = async () => {
+        try {
+          if ('wakeLock' in navigator && document.visibilityState === 'visible' && !(wakeLock && !wakeLock.released)) {
+            wakeLock = await navigator.wakeLock.request('screen');
+          }
+        } catch (_) {}
+      };
+      document.addEventListener('visibilitychange', keepAwake);
+      document.addEventListener('pointerdown', keepAwake, { passive: true });
+      keepAwake();
+    })();
+  </script>
+</body>
+</html>
