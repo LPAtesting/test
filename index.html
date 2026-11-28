@@ -600,67 +600,65 @@
 ## Round 2 · Hiring manager: resume and production stories
 Q: Introduce yourself.
 K: introduce yourself, self intro, your background, about yourself, go through your resume
-Sure... I'm Ellyssa. I've spent a bit over three years at Millennium... on the engineering side of an automated trading team.
+Sure... I'm Ellyssa. I've spent three-plus years at Millennium, on an automated trading team... mostly the C++ order path, testing, and post-trade checks. Before that... I built data pipelines at Visa.
 
-> Held back: the C++ order path, testing and post-trade checks; Visa data pipelines before that; the Asia-hours support rota; the part-time master's at NUS.
+> Held back: the Asia-hours support rota; the part-time master's at NUS.
 
 Q: Why this role? In Round 1 your answer sounded like low-latency core development.
 K: why this role, why jump, why us, core development, interested in jump
-Fair... what I meant was following a problem down to its real cause. And honestly... I enjoy the production side of that.
-
-> Held back: the layers you work across: Python, C++, Linux.
+Fair... by further down the stack, I meant following a problem to its real cause... whether that's in Python, C++ or Linux. And honestly... the production side is the part I enjoy most.
 
 Q: You seem happy at Millennium. Why leave now?
 K: why leave, leaving millennium, why now, why are you leaving
-Honestly... I'm not running from anything. The main things I set out to build are delivered... so it feels like a natural time.
+Honestly... I'm not running from anything. The main things I set out to build are delivered... so it feels like a natural point. And this seat is closer to what I want next.
 
 Q: What does your team do, and what do you own?
 K: your team, what do you own, front office, responsibilities, responsible
-We're the Singapore part of a global automated-trading group. I'm on the engineering side... and the piece I own is our post-trade checks.
+We're the Singapore team of a global automated-trading group... mid-frequency systematic strategies. I'm on the engineering side... I work on the order path with the backend team, and I own our post-trade checks.
 
-> Held back: mid-frequency systematic strategies; the checks are in kdb; the C++ order-path work with the backend team; the market-data replay rig; researchers own the signals.
+> Held back: the checks are in kdb; the market-data replay rig; researchers own the signals.
 
 Q: Tell me about your production-support experience.
 K: production support, on call, on-call, rota, support experience
-I'm on the team's support rota... for Asia trading hours. Mostly it's our order path and the post-trade checks that page us.
+I'm on our support rota for Asia trading hours. Mostly it's the order path and the post-trade checks that page us... I fix what's ours, and feed problems go to the market-data team.
 
-> Held back: feed problems go to market data; decisions go to the desk; at Visa, on call for the ingestion pipeline with freshness alerts.
+> Held back: decisions go to the desk; at Visa, on call for the ingestion pipeline with freshness alerts.
 
 Q: Give me a recurring problem you solved at the system level.
 K: recurring problem, system level, systemic, host image, c-state
-After a host image update... latency at the open got worse on some hosts. So I added a check... that runs before startup.
+After a host image update, latency at the open got worse on some hosts... the image had dropped our CPU tuning. So I added a check that runs before the order path starts.
 
-> Held back: the image had dropped our CPU tuning; replay showed no code difference; infrastructure ran turbostat and found deep C-states; the check refuses to start on a mismatch.
+> Held back: replay showed no code difference; infrastructure ran turbostat and found deep C-states; the check refuses to start on a mismatch.
 
 > If asked "what if the check itself is wrong just before the open?": there is an explicit override flag, and using it is logged.
 
 Q: And an example of resolving something rather than escalating it.
 K: resolving, rather than escalating, drop copy, fix session reset, resolve
-One of my checks flagged fills missing from a broker's drop copy. Their session had quietly stopped... so I got it restarted.
+One of my checks flagged fills missing from a broker's drop copy. Their session had quietly stopped... so I got it restarted with the broker, and backfilled the gap the same afternoon.
 
-> Held back: it stopped after a FIX reset; you backfilled and reconciled the same afternoon; it is a specific check now, so a silent session shows within minutes.
+> Held back: it was a FIX session reset; reconciled the same afternoon; it is a specific check now, so a silent session shows within minutes.
 
 Q: Biggest C++ project. Walk me through the plus fifty percent.
 K: biggest c++ project, fifty percent, latency tuning, latency optimization, throughput, 50%
-That was latency tuning on our C++ gateway. The tail got bad at the open... and we ended with about fifty percent more throughput.
+That was latency tuning on our C++ gateway. The tail was breaking our budget at the open... so I replayed recorded traffic, and fixed the hot spots. That gave about fifty percent more throughput.
 
-> Held back: replay first, then profiling; P ninety-nine stayed the same at the higher throughput.
+> Held back: profiling came after replay; P ninety-nine stayed the same at the higher throughput; the replay harness was yours.
 
 Q: What exactly did you change?
 K: what exactly did you change, what did you change, spsc ring, object pool
-Mainly the queue... I replaced a mutex queue with a lock-free ring. The rest... was taking work off the hot thread.
+Mainly the queue... I replaced a mutex queue with a lock-free ring. The rest was taking work off the hot thread... pre-allocating objects, and moving logging to the background.
 
-> Held back: pre-allocated pools, background logging, FIX templates. Harness, queue and pooling were yours; logging and FIX changes were written with the component owners.
+> Held back: FIX templates were the fourth change. Harness, queue and pooling were yours; logging and FIX changes were written with the component owners.
 
 Q: How did you prove you didn't change behaviour?
 K: prove, change behaviour, change behavior, deterministic replay, didn't change
-Deterministic replay, mainly... the same recorded day had to produce byte-identical outbound messages... before anything went live.
+Deterministic replay, mainly... the same recorded day had to produce byte-identical outbound messages, before and after. Then each change went live behind a config switch... so we could turn it off.
 
-> Held back: it shipped behind config switches; seeded order IDs and normalised timestamps; the ring under ThreadSanitizer; P ninety-nine watched through several opens.
+> Held back: seeded order IDs and normalised timestamps; the ring under ThreadSanitizer; P ninety-nine watched through several opens.
 
 Q: Why does a mid-frequency desk care about microseconds in its gateway?
 K: mid-frequency, care about microseconds, why microseconds, mid frequency
-Honestly... it wasn't for alpha. It was headroom... queueing in our own gateway was the one delay we could actually control.
+Honestly... it wasn't for alpha. It was headroom. At the open, orders were queueing inside our own gateway... and that was the one delay we fully controlled.
 
 > Held back: latency alerts were firing at every open.
 
@@ -668,33 +666,33 @@ Honestly... it wasn't for alpha. It was headroom... queueing in our own gateway 
 
 Q: Your diploma dates overlap your Visa job. How did that work?
 K: diploma, overlap, dates overlap, traineeship, studied while working
-Right... I joined Visa through a traineeship... that combined the job with a graduate diploma at NUS. That's why the dates overlap.
+Right... I joined Visa through a traineeship that combined the job with a full-time graduate diploma at NUS... that's why the dates overlap. The programme has since been discontinued.
 
-> Held back: the diploma was full-time and the programme has since been discontinued; top of the cohort; the master's came later, part-time, alongside Millennium.
+> Held back: top of the cohort; the master's came later, part-time, alongside Millennium.
 
 Q: The replay rig. What did it catch?
 K: replay rig, what did it catch, five bugs, thundering herd, favourite project
-Five bugs in its first six months... mostly around failover. The one I remember is a thundering herd... after a Solace failover.
+Five bugs in its first six months as a release gate... mostly around failover. The one I remember is a thundering herd... every client reconnecting at once after a Solace failover.
 
-> Held back: it runs as a Jenkins gate; the herd was fixed with jitter; a Kafka consumer exceeding its max poll interval in bursts and rebalancing over and over.
+> Held back: it runs in Jenkins; the herd was fixed with jitter; a Kafka consumer exceeding its max poll interval in bursts and rebalancing over and over.
 
 Q: Kafka at Millennium: upstream or downstream for you, and who is the main consumer?
 K: kafka, upstream, downstream, primary consumer, main consumer
-Mostly downstream for me. Kafka is our durable record of market data... and the main consumer is the capture into kdb.
+Mostly downstream for me. The feed handlers publish to Solace for the live path... and to Kafka as the durable record. The main consumer is the capture into kdb.
 
-> Held back: feed handlers publish to Solace for the live path and another team owns them; then the replay rig and gap backfill; your part was the consumer side.
+> Held back: another team owns the feed handlers; then the replay rig and gap backfill; your part was the consumer side.
 
 Q: The minus sixty percent on regression time?
 K: sixty percent, regression time, validation framework, regression cycles, 60%
-That's our end-to-end validation framework. Most of it came from running scenarios in parallel... on a simulated clock.
+That's our end-to-end validation framework. The saving came from two things... a simulated clock, so tests don't wait in real time, and running scenarios in parallel.
 
 > Held back: state snapshots; change-based test selection gives PRs feedback in under an hour; the full suite still runs nightly.
 
 Q: Tell me about the kdb+ checks.
 K: kdb checks, kdb+ checks, post-trade checks, post trade, data validation layer
-I own our intraday post-trade checks. They compare what we think we traded... with what the brokers report... within about five minutes.
+I own our intraday post-trade checks. They compare what we think we traded with what the brokers report... so a break shows up in about five minutes, instead of the next morning.
 
-> Held back: prices and positions too; before, breaks showed the next morning. Compliance owns the rules, Middle Office the official reconciliation; yours are the early warning.
+> Held back: prices and positions too. Compliance owns the rules, Middle Office the official reconciliation; yours are the early warning.
 
 ## Round 3 · Production debugging, Linux and Bash
 Q: You're paged: an overnight research job failed. Walk me through it.
@@ -711,7 +709,7 @@ When it's someone else's call... like a broker issue, or a researcher's model. T
 
 Q: The job died with no Python traceback, exit code 137.
 K: exit code 137, 137, no traceback, oom killer
-One three seven means it got a SIGKILL... and that's almost always the OOM killer. I'd confirm that in dmesg.
+One three seven means it got a SIGKILL... and that's almost always the kernel's out-of-memory killer. I'd confirm that in dmesg.
 
 Q: dmesg and the cgroup counters show no OOM kill. What else sends a SIGKILL?
 K: no oom kill, what else sends, sigkill, scheduler limit, walltime, who killed it
@@ -761,7 +759,7 @@ The silent one... the job succeeds, but the output is wrong. Like half the symbo
 
 Q: Walk me through a packet arriving, up to recv.
 K: packet arriving, packet, recv, receive path
-The NIC puts it in a ring... and raises an interrupt. The kernel processes it into the socket buffer... and recv copies it out.
+The network card puts it in a ring... and raises an interrupt. The kernel processes it into the socket buffer... and recv copies it out.
 
 > Kernel bypass skips everything from the interrupt on. Say you haven't used it in production.
 
@@ -849,82 +847,93 @@ First stop the bleeding... the trader pulls or widens. Then, a clean fifteen-sec
 ## Round 4 · Production Python and live coding
 Q: Write a Python class to get and set trading prices.
 K: class to get and set, trading prices, price class, getter setter
-Okay so... I'd store the price as whole ticks... and validate it in the setter.
+Okay so... I'd store the price as a whole number of ticks. Then the setter validates every write... so a bad price can never get in.
 
 ```python
 import math
 
 class Instrument:
     def __init__(self, symbol: str, tick_size: float):
+        # a bad tick size would break every later check, so fail right here
         if not (math.isfinite(tick_size) and tick_size > 0):
             raise ValueError("tick size must be positive")
         self.symbol = symbol
         self.tick_size = tick_size
-        self._px_ticks: int | None = None        # price stored as whole ticks
+        # keep whole ticks, not a float: no rounding drift, exact comparisons
+        self._px_ticks: int | None = None        # None = no price set yet
 
     @property
     def price(self) -> float | None:
+        # callers still see a normal price; ticks stay an internal detail
         return None if self._px_ticks is None else self._px_ticks * self.tick_size
 
     @price.setter
     def price(self, value: float) -> None:
+        # validate on write, so an invalid price can never be stored
         if not math.isfinite(value) or value <= 0:      # also catches NaN and inf
             raise ValueError("price must be positive and finite")
         ticks = round(value / self.tick_size)
+        # converting back must give the same price, within float noise;
+        # if it doesn't, the value sat between two ticks
         if abs(ticks * self.tick_size - value) > 1e-9 * max(1.0, abs(value)):
             raise ValueError("price not on tick grid")
         self._px_ticks = ticks
 ```
 
-Reading it... converts back to a float.
+And reading it... converts back to a float.
 
 Q: Explain a Python decorator and write one.
 K: decorator, functools, wraps
-It's a function that takes a function... and returns a wrapped version. The at sign is just shorthand. So a timing one...
+A decorator is a function that takes a function... and returns a wrapped version of it. The at sign is just shorthand for that. So here's one for timing...
 
 ```python
 import functools, time
 
 def timed(fn):
     @functools.wraps(fn)                # keeps fn's name + docstring
-    def wrapper(*args, **kwargs):
-        t0 = time.perf_counter_ns()
+    def wrapper(*args, **kwargs):       # accept anything, pass it straight on
+        t0 = time.perf_counter_ns()     # monotonic clock: safe for intervals
         try:
             return fn(*args, **kwargs)
         finally:                        # still logs if fn throws
             print(f"{fn.__name__}: {(time.perf_counter_ns() - t0) / 1e3:.1f} us")
-    return wrapper
+    return wrapper                      # @timed swaps fn for this wrapper
 ```
 
 Q: Now a unit test for the price setter.
 K: unit test, price setter, pytest
-With pytest... one happy-path test, then one parametrised test for the bad values.
+I'd use pytest. One test checks the normal case... and one parametrised test checks that each bad value gets rejected.
 
 ```python
 import pytest
 
 def test_price_round_trip():
+    # normal case: a price on the grid comes back unchanged
     i = Instrument("ABC", 0.01)
     i.price = 101.25
-    assert i.price == pytest.approx(101.25)
+    assert i.price == pytest.approx(101.25)     # approx: never == on floats
 
+# one case per way a price can be bad: zero, negative, off-grid, NaN, inf
 @pytest.mark.parametrize("bad", [0, -1.0, 101.255, float("nan"), float("inf")])
 def test_price_rejects_bad_values(bad):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError):             # the setter must refuse it
         Instrument("ABC", 0.01).price = bad
 ```
 
-And approx... not float equality.
+And I compare with approx... not exact float equality.
 
 Q: This loop computes a rolling z-score per symbol and it's slow. Fix it.
 K: rolling z-score, z-score, zscore, loop is slow, vectorise
-I'd vectorise it... sort by symbol and time, then let pandas do a grouped rolling window... instead of the loop.
+I'd vectorise it. First I sort by symbol and time... then pandas does a rolling window within each symbol, instead of the Python loop.
 
 ```python
 import pandas as pd
 
 def rolling_z(df: pd.DataFrame, window: int = 100) -> pd.Series:
+    # rolling needs each symbol's rows in time order
     s = df.sort_values(["sym", "ts"])
+    # one rolling window per symbol, computed inside pandas, not a Python loop
+    # min_periods=window: no score until the window is full
     r = s.groupby("sym", sort=False)["px"].rolling(window, min_periods=window)
     mean = r.mean().droplevel(0)       # drop the sym level: back to the row index
     std = r.std().droplevel(0)
@@ -932,23 +941,23 @@ def rolling_z(df: pd.DataFrame, window: int = 100) -> pd.Series:
     return z.reindex(df.index)         # hand back in the caller's row order
 ```
 
-No score... until the window is full.
+And there's no score... until the window is full.
 
 Q: Join trades to the prevailing quote in pandas without lookahead.
 K: merge_asof, prevailing quote, without lookahead, join trades
-With merge as-of... going backward on time. Each trade gets the last quote at or before it... never one after.
+I'd use merge as-of, by symbol, going backward in time. So each trade gets the last quote at or before it... and never one from after.
 
-> Held back: by symbol; both frames sorted on time first.
+> Held back: both frames sorted on time first.
 
 Q: What is the GIL, and how do you get around it?
 K: gil, global interpreter lock, free-threaded
-It's CPython's global lock... so only one thread runs Python code at a time. For CPU-heavy work... I'd use processes instead.
+It's CPython's global lock... so only one thread runs Python code at a time. For CPU-heavy work I'd use separate processes instead... threads are still fine for I/O.
 
-> Held back: or C++ extensions that release the GIL; threads are still fine for I/O.
+> Held back: or C++ extensions that release the GIL.
 
 Q: Write a retry decorator for flaky network calls.
 K: retry decorator, flaky network, retry
-Okay so... retry only errors that look transient... wait a bit longer each time... and re-raise on the last attempt.
+Okay so... it only retries errors that look transient. It waits a bit longer after each failure... and on the last attempt, it raises the error.
 
 ```python
 import functools
@@ -958,16 +967,19 @@ import time
 
 log = logging.getLogger(__name__)
 
+# retry_on lists the errors worth retrying; anything else is a real bug
 def retry(times=4, base=1.0, cap=30.0, retry_on=(ConnectionError, TimeoutError)):
     def deco(fn):
         @functools.wraps(fn)
         def wrapper(*args, **kwargs):
             for attempt in range(1, times + 1):
                 try:
-                    return fn(*args, **kwargs)
+                    return fn(*args, **kwargs)     # success: return straight away
                 except retry_on as e:
                     if attempt == times:
                         raise                      # out of tries: fail loudly
+                    # wait longer each time, up to cap;
+                    # random, so many clients don't all retry together
                     delay = random.uniform(0, min(cap, base * 2 ** attempt))   # full jitter
                     log.warning("%s failed (%s), attempt %d/%d, retrying in %.1fs",
                                 fn.__name__, e, attempt, times, delay)
@@ -976,34 +988,36 @@ def retry(times=4, base=1.0, cap=30.0, retry_on=(ConnectionError, TimeoutError))
     return deco
 ```
 
-Everything else... passes straight through.
+Any other error... passes straight through.
 
 Q: What should never be retried?
 K: never be retried, never retry, idempotent
-Anything that isn't safe to repeat... like sending an order. And permanent errors... retrying those just hides them.
+Anything that isn't safe to repeat... like sending an order. And permanent errors, like bad input... because retrying those just hides the problem.
 
-> Held back: bad input and auth failures are the permanent ones; an order is retryable only with an idempotency key.
+> Held back: auth failures are permanent too; an order is retryable only with an idempotency key.
 
 Q: A Python job's memory grows all day.
 K: memory grows, memory leak, tracemalloc
-I'd take two tracemalloc snapshots, some time apart... and compare them. It's usually a cache or a list... that never stops growing.
+I'd take two tracemalloc snapshots, some time apart... and compare them line by line. It's usually a cache or a list... that never stops growing.
 
 Q: It's slow in production, and you can't restart it.
 K: slow in production, can't restart, py-spy, profile a live process
-I'd use py-spy... it samples a live process without a restart. That's how I profiled our strategy layer.
+I'd use py-spy... it samples a running process, without a restart or a code change. That's how I profiled our strategy layer.
 
 Q: Callbacks are registered in a loop, one per symbol, but every callback fires with the last symbol. Why?
 K: callbacks, last symbol, late binding, closure, lambda in a loop
-That's late binding... the lambda captures the variable, not its value. So every callback... sees the last symbol.
+That's late binding. The lambda captures the variable, not its value... so by the time a callback runs, they all see the last symbol. Binding it as a default argument fixes it.
 
 ```python
 import functools
 
-# bug: every callback looks up sym when it is called
+# bug: every callback looks up sym when it is called;
+# by then the loop has finished, so sym is the last symbol
 for sym in symbols:
     feed.subscribe(sym, lambda px: on_price(sym, px))
 
-# fix: bind the value when the callback is created
+# fix: bind the value when the callback is created;
+# a default argument is evaluated once, at definition time
 for sym in symbols:
     feed.subscribe(sym, lambda px, sym=sym: on_price(sym, px))
     # or: feed.subscribe(sym, functools.partial(on_price, sym))
@@ -1011,13 +1025,13 @@ for sym in symbols:
 
 Q: How do you keep job environments reproducible?
 K: environments reproducible, reproducible, lockfile, environment
-A pinned lockfile per project... and an image built from it for every commit. So I can rerun any past night.
+I pin every dependency in a lockfile, per project... and build an image from it for every commit. So I can rerun any past night... exactly as it was.
 
 > Held back: the image is immutable and tagged with the git SHA.
 
 Q: Coding: a string of single digits and the operators + and *. Digits push onto a stack; an operator pops two values and pushes the result. Return the top, or -1 on any error. Example: "12+4*7*" gives 84.
 K: stack calculator, digits push, single digits, evalstack, operators
-Okay so... one pass with a stack. Digits get pushed... an operator pops two... and any error returns minus one.
+Okay so... it's one pass with a stack. I push each digit... and an operator pops two values and pushes the result. Anything invalid returns minus one.
 
 ```cpp
 #include <cstdint>
@@ -1026,32 +1040,33 @@ Okay so... one pass with a stack. Digits get pushed... an operator pops two... a
 
 int64_t evalStack(std::string_view s) {
     std::vector<int64_t> st;
-    st.reserve(s.size());
+    st.reserve(s.size());                          // at most one push per character
     for (char ch : s) {
         if (ch >= '0' && ch <= '9') {
-            st.push_back(ch - '0');
+            st.push_back(ch - '0');                // digit: push its value
         } else if (ch == '+' || ch == '*') {
             if (st.size() < 2) return -1;          // underflow
             int64_t b = st.back(); st.pop_back();
             int64_t a = st.back(); st.pop_back();
             int64_t r;
+            // repeated multiplies can pass 64 bits, so use checked arithmetic
             bool ovf = (ch == '+') ? __builtin_add_overflow(a, b, &r)
                                    : __builtin_mul_overflow(a, b, &r);
             if (ovf) return -1;                    // overflow
-            st.push_back(r);
+            st.push_back(r);                       // result goes back on the stack
         } else {
             return -1;                             // unknown token
         }
     }
-    return st.empty() ? -1 : st.back();
+    return st.empty() ? -1 : st.back();            // empty input is an error too
 }
 ```
 
-The example goes three... twelve... eighty-four.
+So the example goes three... twelve... eighty-four.
 
 Q: Coding: three passes: 1-day for $2, 7-day for $7, 30-day for $25. Given sorted travel days, return the minimum cost. Example: days 1, 2, 3, 4, 5, 10, 20, 30 cost 13.
 K: ticket, travel days, 7-day, 30-day, pass, minimum cost
-I think it's DP... the cheapest cost up to each day. On a travel day... I take the best of the three passes.
+I think it's dynamic programming... I keep the cheapest cost up to each day. On a travel day, I take the best of the three passes.
 
 ```cpp
 #include <algorithm>
@@ -1059,16 +1074,18 @@ I think it's DP... the cheapest cost up to each day. On a travel day... I take t
 
 int minCost(const std::vector<int>& days) {
     if (days.empty()) return 0;
-    int last = days.back();
+    int last = days.back();                    // days are sorted: this is the horizon
     std::vector<int> dp(last + 1, 0);          // dp[d] = min cost to cover everything up to day d
     std::vector<bool> travel(last + 1, false);
-    for (int d : days) travel[d] = true;
+    for (int d : days) travel[d] = true;       // O(1) check: is d a travel day?
 
     for (int d = 1; d <= last; ++d) {
         if (!travel[d]) {                      // not travelling, nothing new to pay for
             dp[d] = dp[d - 1];
             continue;
         }
+        // travelling today: some pass must cover day d, so try each one ending here
+        // max(0, ...): a pass may start before day 1
         dp[d] = std::min({
             dp[d - 1] + 2,                     // 1-day pass for today
             dp[std::max(0, d - 7)] + 7,        // 7-day pass covering days d-6 to d
@@ -1079,11 +1096,11 @@ int minCost(const std::vector<int>& days) {
 }
 ```
 
-So thirteen... for the example.
+So the example... comes to thirteen.
 
 Q: What changes if the days go up to ten to the nine?
 K: ten to the nine, 10^9, days go up to, huge days
-Then I can't walk every calendar day. I'd only loop over the travel days... and track the passes that are still valid.
+Then I can't walk every calendar day. So I'd only loop over the travel days... and keep track of the passes that are still valid.
 
 ```cpp
 #include <algorithm>
@@ -1092,54 +1109,63 @@ Then I can't walk every calendar day. I'd only loop over the travel days... and 
 #include <vector>
 
 int minCost(const std::vector<int>& days) {
+    // each queue holds the passes that could still cover the current day
     std::deque<std::pair<int, int>> last7, last30;   // (purchase day, total cost if bought then)
     int cost = 0;                                    // min cost covering all earlier travel days
     for (int d : days) {
+        // drop the passes that have expired by day d
         while (!last7.empty()  && last7.front().first  + 7  <= d) last7.pop_front();
         while (!last30.empty() && last30.front().first + 30 <= d) last30.pop_front();
+        // new option: a 7-day or 30-day pass that starts today
         last7.emplace_back(d, cost + 7);
         last30.emplace_back(d, cost + 25);
+        // cost never goes down, so the oldest live pass in a queue is the cheapest
         cost = std::min({cost + 2, last7.front().second, last30.front().second});
     }
-    return cost;
+    return cost;                                     // work depends on trips, not on day values
 }
 ```
 
 Q: Coding: given positive integers, find the largest subset whose bitwise AND is greater than zero.
 K: bitwise and, largest subset, positive bitwise
-The AND is non-zero... only if they all share a bit. So I count the numbers per bit... and take the max.
+The AND is only non-zero if all the numbers share a bit. So for each bit, I count how many numbers have it... and take the largest count.
 
 ```cpp
 #include <algorithm>
 #include <vector>
 
 int largestPositiveAndSubset(const std::vector<int>& a) {
+    // the AND is non-zero only if one bit is set in every member,
+    // so the answer is the biggest group of numbers sharing a bit
     int best = 0;
     for (int b = 0; b < 31; ++b) {            // inputs are positive, so bit 31 is never set
         int cnt = 0;
-        for (int x : a) cnt += (x >> b) & 1;
+        for (int x : a) cnt += (x >> b) & 1;  // how many numbers have bit b
         best = std::max(best, cnt);
     }
     return best;
 }
 ```
 
-Linear time... constant space.
+That's linear time... and constant space.
 
 Q: Coding: expand a serial and parallel task spec such as "A > (B | C) > D" into dependency edges.
 K: task spec, serial and parallel, expand a serial, workflow spec, dependency edges
-It's a small grammar... so I'd use recursive descent. Each piece returns its first and last tasks.
+It's a small grammar... so I'd write a recursive descent parser. Each piece returns its first and last tasks... and I join them with edges.
 
 ```python
 def expand(spec: str):
     """'>' = serial (binds looser), '|' = parallel, parentheses group. Returns DAG edges."""
     spec = spec.replace(" ", "")
-    pos, edges = 0, set()
+    pos, edges = 0, set()          # pos = cursor into spec; edges = the answer
+
+    # every parse function returns (heads, tails):
+    # the tasks that start that piece, and the tasks that finish it
 
     def peek():
-        return spec[pos] if pos < len(spec) else ""
+        return spec[pos] if pos < len(spec) else ""     # "" = end of input
 
-    def atom():
+    def atom():                    # a task name, or a bracketed sub-expression
         nonlocal pos
         if peek() == "(":
             pos += 1
@@ -1154,34 +1180,34 @@ def expand(spec: str):
         if start == pos:
             raise ValueError(f"expected task name at {pos}")
         name = spec[start:pos]
-        return {name}, {name}
+        return {name}, {name}      # a single task is its own head and tail
 
-    def parallel():
+    def parallel():                # atom | atom | ...
         nonlocal pos
         heads, tails = atom()
         while peek() == "|":
             pos += 1
             h, t = atom()
-            heads, tails = heads | h, tails | t
+            heads, tails = heads | h, tails | t    # branches start and end together
         return heads, tails
 
-    def serial():
+    def serial():                  # parallel > parallel > ...
         nonlocal pos
         heads, tails = parallel()
         while peek() == ">":
             pos += 1
             h, t = parallel()
             edges.update((a, b) for a in tails for b in h)   # every tail -> every next head
-            tails = t
+            tails = t              # the next step continues from here
         return heads, tails
 
     serial()
-    if pos != len(spec):
+    if pos != len(spec):           # leftover text means a syntax error
         raise ValueError(f"unexpected '{peek()}' at {pos}")
     return sorted(edges)
 ```
 
-So four edges... for the example.
+So the example... gives four edges.
 
 ## Round 5 · Monitoring, pipelines and deployment
 Q: You inherit a few hundred research and trading jobs and a noisy monitor. Design what it should be.
@@ -1198,9 +1224,9 @@ You alert on the absence of success... not on failure. If today's output isn't t
 
 Q: The monitor fires fifty alerts a day and people ignore it. Fix that.
 K: fifty alerts, 50 alerts, alert fatigue, people ignore
-Every alert has to be something you can act on... otherwise it's just a report. Ours went from dozens a day... to a handful.
+I'd keep paging only for what someone has to act on now... and move the rest to a daily report. Then merge the duplicates. Ours went from dozens a day... to a handful.
 
-> Held back: the mechanics: deduplication and severity tiers.
+> Held back: severity tiers for what still pages; tolerances set per instrument.
 
 Q: And recurring failures?
 K: recurring failures, and recurring, root cause tag
@@ -1224,9 +1250,9 @@ I'd run it in shadow, next to the current model... for a while. Then promote it 
 
 Q: In Round 1 you described tiering PRs by risk. Turn that into a CI/CD design for our research team.
 K: tiering prs, ci/cd design, cicd, merge queue, research team
-I think three tiers... by what the change touches. Research code gets fast checks... and anything near live trading gets a human review.
+I think three tiers... by what the change touches. Research code gets fast automated checks... shared libraries go through a merge queue... and anything near live trading gets a human review.
 
-> Held back: the middle tier is shared libraries through a merge queue; live-trading changes also get a replay run.
+> Held back: live-trading changes also get a replay run.
 
 > Tiers and merge-queue batching are reasoning, not lived experience: at Millennium every PR still gets a human code-owner approval. Say so if pressed.
 
@@ -1258,7 +1284,9 @@ We gave quarantine an expiry. A flaky test gets a ticket for its owner... and af
 
 Q: Design an event-driven backtester for a strategy.
 K: backtester, backtest, event-driven
-To be upfront... I built a simulation of production code, not a research backtester. But the shape is the same... one event queue.
+I'd replay market data in time order through one event queue... the strategy reacts to each event, and a simulated exchange fills its orders. I've built that for testing production code... not for research.
+
+> Held back: point-in-time data, so the strategy never sees the future.
 
 > Let the interviewer steer from here. If asked how backtests lie: lookahead, survivorship, optimistic fills, overfitting.
 
@@ -1291,7 +1319,7 @@ It's behaviour the standard doesn't define... like signed overflow. The compiler
 
 Q: A parser keeps a std::string_view of each symbol, and replay crashes now and then with garbage symbols. What do you look for?
 K: string_view, garbage symbols, dangling, use-after-free, lifetime, replay crashes
-I'd guess a dangling view... the string it points into has already gone away. Running the replay under ASan... should show it.
+I'd guess a dangling view... the string it points into has already gone away. Running the replay with the address sanitizer switched on... should show it.
 
 > Held back: typical causes: a view of a temporary, or a buffer that got reused.
 
@@ -1418,7 +1446,7 @@ After a short grace window... for late drop copies.
 
 Q: In SQL: find sequence gaps per topic.
 K: sequence gaps, sql, gaps per topic, lag
-A window function... LAG gives the previous sequence number per topic... and I keep the rows where it jumps.
+I'd use a window function. LAG gives me the previous sequence number within each topic... and I keep the rows where it jumps by more than one.
 
 ```sql
 SELECT topic, prev_seq + 1 AS gap_start, seq - 1 AS gap_end
@@ -1430,7 +1458,7 @@ FROM (
 WHERE seq > prev_seq + 1;
 ```
 
-Each row... is one gap.
+So each row... is one gap.
 
 Q: Why does 0.1 + 0.2 not equal 0.3, and how do you compare floats?
 K: 0.1 + 0.2, compare floats, floating point, isclose
@@ -1519,9 +1547,9 @@ float predict_tree(const std::vector<Node>& t, const float* x) {
 
 Q: Design a matching engine in C++.
 K: matching engine, order book, price-time, price time priority
-Okay so... a book per symbol, with a queue of orders at each price level. And a map from order ID... for cancels.
+Okay so... one order book per symbol. Each price level holds a queue in arrival order... so matching takes the best price first, then the oldest order. And a map from order ID... for fast cancels.
 
-> Held back: scope: limit orders and cancels, price-time priority.
+> Held back: scope: limit orders and cancels only.
 
 > Let the interviewer steer from here. Boundary: you worked around a matching-engine simulator; you did not write one.
 
@@ -1532,63 +1560,63 @@ That's a race... the fill crossed my cancel in flight. So the position includes 
 ## Round 9 · Final round: team lead and researcher
 Q: Something breaks during trading hours and you're the only one awake. What do you do?
 K: only one awake, breaks during trading hours, something breaks
-Protect trading first... if I doubt an output, I get it paused. Then I diagnose... and escalate anything that isn't mine to decide.
+Protect trading first... if I doubt an output, I get it paused. Then I diagnose, and keep a short log of what I did... and I escalate anything that isn't mine to decide.
 
 Q: The posting says reliable availability during trading hours. How do you feel about that?
 K: availability, reliable availability, trading hours
-That's fine, honestly... I'm on an Asia-hours rota now. I'd just like to understand... how support is split across time zones.
+That's fine, honestly... I'm on an Asia-hours rota now, so being reachable through the trading day is normal for me. I'd just like to understand how support is split across time zones.
 
 Q: Tell me about a disagreement.
 K: disagreement, disagree, conflict
-My checks fired dozens of alerts a day... and I wanted to keep them all. A senior trader said... ignored alerts protect nobody.
+My checks fired dozens of alerts a day... and I wanted to keep them all. A senior trader said ignored alerts protect nobody. The data agreed... so I cut it to a handful a day.
 
-> Held back: the alert data agreed with the trader; tolerances per instrument from tick size and spread, deduplication, paging only on critical breaks; now a handful a day, mostly real.
+> Held back: how you cut it: tolerances per instrument from tick size and spread, deduplication, paging only on critical breaks.
 
 Q: And a disagreement with a researcher?
 K: with a researcher, researcher disagreement, golden files
-A researcher wanted our golden files to match PnL exactly. I thought that would break on harmless changes... so we agreed on tolerances.
+A researcher wanted our golden files to match PnL exactly. I thought that would fail on harmless things, like a compiler change... so we agreed on documented tolerances instead.
+
+> Held back: order counts still have to match exactly.
 
 Q: Tell me about a time someone wanted to ship fast and you thought it was risky.
 K: ship fast, thought it was risky, pushed back, push back
-A messaging change was due before a busy session... tested only on synthetic feeds. I asked for one failover test... and it found a real problem.
+A messaging change was due before a busy session... tested only on synthetic feeds. I asked for one forced-failover test first. It found a reconnect storm... so we fixed that, and shipped slightly late.
 
-> Held back: the problem was a thundering herd in reconnect defaults already live, not the change itself; backoff with jitter, shipped slightly late.
+> Held back: it was a thundering herd in reconnect defaults already live, not in the change itself; the fix was backoff with jitter.
 
 Q: Tell me about an incident you caused.
 K: incident you caused, production incident, mistake, went wrong in production
-The async logging rollout on the order path. At the first live open... the trading thread ended up waiting on the logger... so I rolled back.
+My async logging rollout on the order path. At the first live open, the trading thread ended up waiting on the logger... and some orders went out late. I switched it back within a minute.
 
 > Held back: the overflow policy was wait-for-space and production logs sat on a slower shared volume. Now logging never blocks the hot path, and you list every test-versus-production difference before a rollout.
 
 Q: The Claude Code skills. What is a skill, and isn't AI-written code risky in a trading firm?
 K: claude code skills, what is a skill, ai-written code, ai tools, harness
-A skill is a folder of instructions Claude loads when it's relevant... mine holds our test conventions. And AI-written code... goes through the same review.
+A skill is a folder of instructions that Claude loads when it's relevant... mine holds our team's test conventions. And AI-written code goes through the same review and tests as anyone else's.
 
 > Held back: first-pass approval went from about thirty percent to seventy; hot-path C++ needs a performance reviewer.
 
 Q: What's your biggest weakness?
 K: weakness, biggest weakness
-I can spend too long on measurement and tooling... before the first fix. So now... I timebox that part.
-
-> Held back: you only build tooling if the first fix does not hold.
+I can spend too long on measurement and tooling before the first fix. So now I timebox that part... and I only build more tooling if the first fix doesn't hold.
 
 Q: What gaps would you need to close for this seat?
 K: gaps, need to close, what gaps, missing skills
-Honestly, three... GPU jobs in production, tools like Terraform, and anything below kernel TCP. I know the concepts... but not from experience.
+Honestly, three... GPU jobs in production, infrastructure tools like Terraform and Ansible, and anything below kernel TCP. I know the concepts... but I haven't carried them in production yet.
 
 Q: Where do you see yourself in three to five years?
 K: three to five years, 3-5 years, five years, years from now
-I'd like to be someone the team trusts with the whole path... from research to live. And doing less firefighting... over time.
+I'd like to be someone the team trusts with the whole path... from a research idea to something running live. And over time, I'd like less firefighting... and more performance work.
 
 Q: Notice period and non-compete?
 K: notice period, non-compete, non compete, start date
-I have a notice period with Millennium... and then a non-compete. I'm happy to share the exact terms... at the offer stage.
+I have a notice period with Millennium... and then a non-compete after that. So my start date depends on those terms... I'm happy to share the clauses at the offer stage.
 
 > Salary, if asked: "I'd like to understand the level and scope first." No numbers.
 
 Q: What questions do you have for us?
 K: questions do you have, questions for us, any questions
-A couple, if that's okay... How much of the week is firefighting versus development? And what should this seat fix first?
+A couple, if that's okay... How much of the week is firefighting versus development? And what would you want this seat to fix in the first few months?
 
 > More if there is time: the monitoring stack today; how support and handover are split across time zones; what breaks most between research and risk-on.
 </script>
