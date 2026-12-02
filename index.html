@@ -1317,6 +1317,24 @@ I'd keep a queue of the trades in the window, plus two running sums... notional 
 #include <optional>
 
 class RollingVWAP {
+    struct Trade { int64_t ts_ns, px_ticks, qty; };
+
+    // the state first: every method below reads or writes these
+    int64_t window_ns_;         // how far back the window reaches
+    std::deque<Trade> q_;       // trades in the window, oldest at the front
+    __int128 notional_{0};      // ticks times quantity can pass 64 bits in a busy window
+    int64_t volume_{0};         // total quantity in the window
+
+    // helper: drop the trades that have fallen out of the window
+    void evict(int64_t now_ns) {
+        // each trade is pushed once and popped once, so an update is O(1) amortised
+        while (!q_.empty() && q_.front().ts_ns <= now_ns - window_ns_) {
+            notional_ -= static_cast<__int128>(q_.front().px_ticks) * q_.front().qty;
+            volume_ -= q_.front().qty;
+            q_.pop_front();
+        }
+    }
+
 public:
     explicit RollingVWAP(int64_t window_ns) : window_ns_(window_ns) {}
 
@@ -1333,21 +1351,6 @@ public:
         if (volume_ == 0) return std::nullopt;      // empty window: no price, not zero
         return static_cast<double>(notional_) / static_cast<double>(volume_);
     }
-
-private:
-    struct Trade { int64_t ts_ns, px_ticks, qty; };
-    void evict(int64_t now_ns) {
-        // each trade is pushed once and popped once, so an update is O(1) amortised
-        while (!q_.empty() && q_.front().ts_ns <= now_ns - window_ns_) {
-            notional_ -= static_cast<__int128>(q_.front().px_ticks) * q_.front().qty;
-            volume_ -= q_.front().qty;
-            q_.pop_front();
-        }
-    }
-    int64_t window_ns_;
-    std::deque<Trade> q_;
-    __int128 notional_{0};      // ticks times quantity can pass 64 bits in a busy window
-    int64_t volume_{0};
 };
 ```
 
@@ -1646,10 +1649,17 @@ template <typename T, std::size_t Capacity>
     requires (Capacity > 0 && (Capacity & (Capacity - 1)) == 0 &&
               std::is_trivially_copyable_v<T>)
 class SPSCRingBuffer {
-public:
     static constexpr std::size_t kMask = Capacity - 1;
     static constexpr std::size_t kLine = 64;   // one cache line
 
+    // the state first; each side's fields sit on their own cache line
+    alignas(kLine) std::atomic<uint64_t> tail_{0};   // only the producer writes this
+    uint64_t cached_head_{0};                        // producer-private
+    alignas(kLine) std::atomic<uint64_t> head_{0};   // only the consumer writes this
+    uint64_t cached_tail_{0};                        // consumer-private
+    alignas(kLine) std::array<T, Capacity> buf_{};
+
+public:
     bool try_push(const T& item) noexcept {                 // producer thread only
         const uint64_t tail = tail_.load(std::memory_order_relaxed);
         if (tail - cached_head_ == Capacity) {
@@ -1671,13 +1681,6 @@ public:
         head_.store(head + 1, std::memory_order_release);        // hand the slot back
         return true;
     }
-
-private:
-    alignas(kLine) std::atomic<uint64_t> tail_{0};
-    uint64_t cached_head_{0};                 // producer-private
-    alignas(kLine) std::atomic<uint64_t> head_{0};
-    uint64_t cached_tail_{0};                 // consumer-private
-    alignas(kLine) std::array<T, Capacity> buf_{};
 };
 ```
 
